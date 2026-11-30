@@ -102,18 +102,32 @@ Das Ledger enthält weder Konto-ID noch Name.
 Der zusätzliche Download über `GET /api/privacy/deletion-receipts` bleibt als manuelle
 Kontrollkopie möglich.
 
+`SHOTS` ist der Hostpfad des tatsächlich verwendeten Screenshot-Ordners. Ohne
+`MATCH_SCREENSHOT_DIR` ist das `data/match-screenshots`. Ist die Variable gesetzt, gehört dort der
+Hostpfad hin, der im Container hinter diesem Pfad liegt, zum Beispiel `data/media` für
+`/app/data/media`. Der Block läuft als Ganzes in einer Subshell mit `set -e`: Schlägt ein Schritt
+fehl, etwa die Sicherung der Screenshots, bricht er ab, bevor die Datenbank getauscht oder
+gestartet wird.
+
 ```bash
 cd /opt/respawn
+(
+set -e
+SHOTS=data/match-screenshots
 docker compose stop app
 cp -- data/lan.db data/lan.db.before-restore.sqlite
 rm -rf -- data/match-screenshots.before-restore
-if [ -d data/match-screenshots ]; then cp -a -- data/match-screenshots data/match-screenshots.before-restore; fi
+mkdir -- data/match-screenshots.before-restore
+if [ -d "$SHOTS" ]; then
+  find "$SHOTS" -maxdepth 1 -type f -name 'match-shot-*' -exec cp -p -t data/match-screenshots.before-restore -- {} +
+fi
 cp -- data/backups/<backup-datei>.sqlite data/lan.db
 rm -f -- data/lan.db-wal data/lan.db-shm
 docker compose run --rm --no-deps -e DB_FILE=/app/data/lan.db app npm run privacy:reconcile-restore -- --preview
 docker compose run --rm --no-deps -e DB_FILE=/app/data/lan.db -e PRIVACY_RESTORE_CONFIRMED_OFFLINE=1 app npm run privacy:reconcile-restore -- --apply
 docker compose run --rm --no-deps -e DB_FILE=/app/data/lan.db app npm run privacy:reconcile-restore -- --preview
 docker compose up -d --wait app
+)
 ```
 
 Der letzte Preview-Lauf muss `restoredAccountsToDelete: 0` melden. Meldet `--apply` einen Blocker,
@@ -130,11 +144,13 @@ Spieler und Historie öffnen. Schlägt die Prüfung fehl, den Container erneut s
 `lan.db-wal`-/`lan.db-shm`-Dateien entfernen und wieder starten. Das Entfernen verhindert, dass ein
 zur ersetzten Datenbank gehörender WAL-Stand beim nächsten Start auf den Restore angewendet wird.
 Vor dem Start auch die Match-Screenshots zurücklegen, denn schon der Probestart mit dem älteren
-Snapshot entfernt Bilder, die dieser Snapshot nicht kennt:
+Snapshot entfernt Bilder, die dieser Snapshot nicht kennt. `SHOTS` ist derselbe Hostpfad wie oben.
+Der Rückweg kopiert nur die gesicherten `match-shot-*`-Dateien zurück und lässt andere Dateien in
+einem gemeinsam genutzten Ordner unberührt:
 
 ```bash
-rm -rf -- data/match-screenshots
-if [ -d data/match-screenshots.before-restore ]; then cp -a -- data/match-screenshots.before-restore data/match-screenshots; fi
+SHOTS=data/match-screenshots
+mkdir -p -- "$SHOTS" && cp -rp -- data/match-screenshots.before-restore/. "$SHOTS"/
 ```
 
 Nach einer erfolgreichen Abnahme kann `data/match-screenshots.before-restore` gelöscht werden.
@@ -198,10 +214,11 @@ Die SQLite-Snapshots unter „Backup und Restore“ enthalten die Bilder nicht. 
 sichern will, kopiert den Ordner zusammen mit dem Datenvolume. Nach einem Restore eines älteren
 Snapshots entfernt der Server beim Start und danach stündlich Dateien, auf die keine Zeile mehr
 verweist, ebenso liegengebliebene temporäre Dateien, die älter als eine Stunde sind; der
-Restore-Ablauf oben sichert den Ordner deshalb vorher. Dieselbe Bereinigung läuft direkt nach dem
-Löschen eines Matches; Bilder gelöschter Events oder Spiele verschwinden spätestens beim nächsten
-stündlichen Lauf. Lässt sich eine Datei nicht löschen, bleibt die bereits gespeicherte Löschung
-gültig; der Server protokolliert den Fehler und versucht es beim nächsten Lauf erneut.
+Restore-Ablauf oben sichert die Screenshot-Dateien des tatsächlich konfigurierten Ordners deshalb
+vorher. Dieselbe Bereinigung läuft direkt nach dem Löschen eines Matches; Bilder gelöschter Events
+oder Spiele verschwinden spätestens beim nächsten stündlichen Lauf. Lässt sich eine Datei nicht
+löschen, bleibt die bereits gespeicherte Löschung gültig; der Server protokolliert den Fehler und
+versucht es beim nächsten Lauf erneut.
 
 ## Produktions-Deployment
 
