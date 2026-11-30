@@ -441,13 +441,48 @@ function base64url(buffer) {
   return Buffer.from(buffer).toString('base64url');
 }
 
+const NETWORK_ERROR_REASONS = {
+  ETIMEDOUT: 'Zeitüberschreitung beim Verbindungsaufbau, das Netzwerk ist langsam oder überlastet',
+  UND_ERR_CONNECT_TIMEOUT: 'Zeitüberschreitung beim Verbindungsaufbau, das Netzwerk ist langsam oder überlastet',
+  UND_ERR_HEADERS_TIMEOUT: 'Der Server antwortet nicht rechtzeitig',
+  ENOTFOUND: 'Adresse nicht gefunden, DNS oder Internetverbindung prüfen',
+  EAI_AGAIN: 'Adresse gerade nicht auflösbar, DNS oder Internetverbindung prüfen',
+  ECONNREFUSED: 'Verbindung abgelehnt, der Dienst läuft dort nicht',
+  ECONNRESET: 'Verbindung unterbrochen',
+  UND_ERR_SOCKET: 'Verbindung unterbrochen',
+  EPIPE: 'Verbindung unterbrochen',
+  ENETUNREACH: 'Netzwerk nicht erreichbar, ist das Gerät online?',
+  EHOSTUNREACH: 'Gerät nicht erreichbar, ist das Gerät online?',
+  ENETDOWN: 'Netzwerk ist getrennt',
+};
+
+function hostOf(url) {
+  try { return new URL(url).host; } catch { return String(url); }
+}
+
+// Node's fetch only says "fetch failed"; the useful reason sits in error.cause,
+// for several addresses (IPv4/IPv6) inside an AggregateError.
+function describeNetworkError(url, error) {
+  const cause = error?.cause;
+  const code = cause?.code || cause?.errors?.find((entry) => entry?.code)?.code || null;
+  const host = hostOf(url);
+  const reason = (code && NETWORK_ERROR_REASONS[code])
+    || (code && /CERT|UNABLE_TO_VERIFY_LEAF_SIGNATURE/.test(code) ? 'Das TLS-Zertifikat ist ungültig' : null)
+    || (code && /SSL|TLS/.test(code) ? 'TLS-Verbindung fehlgeschlagen, stimmen http/https und Port in der Adresse?' : null)
+    || cause?.message
+    || error?.message
+    || 'Unbekannter Netzwerkfehler';
+  return `${host} nicht erreichbar: ${reason}${code ? ` (${code})` : ''}.`;
+}
+
 async function fetchWithTimeout(url, options = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), timeoutMs);
   try {
     return await fetch(url, { ...options, signal: abort.signal });
   } catch (error) {
-    if (error?.name === 'AbortError') throw new Error(`Zeitüberschreitung nach ${Math.ceil(timeoutMs / 1_000)} Sekunden.`);
+    if (error?.name === 'AbortError') throw new Error(`${hostOf(url)} antwortet nicht: Zeitüberschreitung nach ${Math.ceil(timeoutMs / 1_000)} Sekunden.`);
+    if (error instanceof TypeError && error.cause) throw new Error(describeNetworkError(url, error), { cause: error });
     throw error;
   } finally {
     clearTimeout(timer);
@@ -718,6 +753,26 @@ function clearSchedule() {
 // and Spotify's own autoplay fills the silence with unrequested songs.
 const PLAYBACK_COMMANDS = new Set(['playUris', 'playContext', 'transfer', 'pause', 'resume', 'next']);
 
+// Requests play exactly once and in order. Shuffle (also Smart Shuffle) and
+// repeat left on in the Spotify app would mix them or play the last one again
+// and again, so the Jam switches both off when it starts requests. A playlist
+// started from Respawn may stay shuffled, but must not repeat either: after
+// its last song the Jam continues with requests or pauses. Set after the
+// start, when the device is surely active. Best effort: a device that refuses
+// still plays, and Respawn's heartbeat pauses a request that repeats anyway.
+async function disableRepeat(deviceId, { keepShuffle = false } = {}) {
+  const device = encodeURIComponent(deviceId);
+  const paths = [`/me/player/repeat?state=off&device_id=${device}`];
+  if (!keepShuffle) paths.unshift(`/me/player/shuffle?state=false&device_id=${device}`);
+  for (const pathname of paths) {
+    try {
+      await spotify(pathname, { method: 'PUT' });
+    } catch (error) {
+      console.error('[Jam] Shuffle/Wiederholen ausschalten fehlgeschlagen:', error.message);
+    }
+  }
+}
+
 async function executeCommand(type, payload = {}) {
   if (PLAYBACK_COMMANDS.has(type)) clearSchedule();
   if (type === 'devices') {
@@ -742,6 +797,7 @@ async function executeCommand(type, payload = {}) {
     await spotify(`/me/player/play?device_id=${encodeURIComponent(payload.deviceId)}`, {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uris: payload.uris, position_ms: 0 }),
     });
+    await disableRepeat(payload.deviceId);
     return { ok: true };
   }
   if (type === 'playContext') {
@@ -751,6 +807,7 @@ async function executeCommand(type, payload = {}) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ context_uri: payload.uri, position_ms: 0 }),
     });
+    await disableRepeat(payload.deviceId, { keepShuffle: true });
     return { ok: true };
   }
   if (type === 'transfer') {
