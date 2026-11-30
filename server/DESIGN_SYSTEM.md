@@ -171,15 +171,17 @@ validation error that belongs to a dialog field is shown inline in the dialog, n
 toast.
 
 The order and the `--layer-*` scale below apply to elements in the normal stacking context.
-Native top-layer elements — today the floating ActionMenu panels of bet and match actions
-(`.action-menu-panel[popover]`, see
-[`action-menu.md`](frontend-contracts/components/action-menu.md) "Schwebende Menüs") — sit above
-every `z-index` value and are deliberately outside the scale; no `z-index` is used to try to lift
-a toast or dialog over them. While such a menu is open, it stays in front of a toast where the two
-overlap. That is accepted: the menu is short-lived, closes on selection, Escape, outside click,
-resize or when its trigger scrolls away, and the toast's live region still announces the
-message. Before a follow-up dialog opens, the menu hides its popover synchronously, as its
-contract requires, so a dialog is never covered by an open menu.
+Native top-layer elements — today the floating ActionMenu panels (`.action-menu-panel[popover]`,
+see [`action-menu.md`](frontend-contracts/components/action-menu.md) "Schwebende Menüs") of bet
+and match actions and of the match filter — sit above every `z-index` value and are deliberately
+outside the scale; no `z-index` is used to try to lift a toast or dialog over them. While such a
+panel is open, it stays in front of a toast where the two overlap. That is accepted: the panel is
+short-lived and closes on Escape, outside click, resize or when its trigger scrolls away, and the
+toast's live region still announces the message. An action menu also closes when one of its
+action buttons runs. A filter panel such as the match filter deliberately stays open while
+filter chips are toggled, so several filters can be set in one go; an overlapping toast can then
+stay covered until the panel is closed. Before a follow-up dialog opens, an action menu hides its
+popover synchronously, as its contract requires, so a dialog is never covered by an open menu.
 
 The current `z-index` values are still raw literals (see "Known deviations" below). The first
 change that touches stacking introduces a `--layer-*` token scale for this order in the `:root`
@@ -740,6 +742,15 @@ these patterns into new work.
 - **Several gradient actions per view** — after a tie, `views/votes.js` shows „Abstimmung
   starten“ and „Stichwahl starten“ both as gradient buttons. Target: one page action with the
   gradient, the other as a neutral compact button (rule 10).
+- **Notification banner on the gradient** — `.notification-highlight` (`style.css`,
+  `notificationBanner.js`) paints the small direct-link title in `--text` on `--accent-gradient`,
+  about 2.7–3.5:1 at the gradient stops, and on the vote page it appears next to the gradient
+  page action „Abstimmung starten“. Target: a neutral, high-contrast banner — `--text` on
+  `--bg-elevated` (about 14.7:1) with the brand gradient only as a narrow non-text edge, the
+  non-text use that "Colors" allows for `--accent-gradient` — so it never reads as a second gradient action beside the page action (rule 5). The
+  "brand-gradient direct link" wording in
+  [`navigation-and-account-rules.md`](../docs/product/navigation-and-account-rules.md)
+  "Benachrichtigungszentrum" is updated in the same change.
 - **Gradient as selection** — about 16 call sites mark a selected tab, mode, tool or choice by
   adding `btn-primary` (for example the Katalog/Vorschläge/Alle tabs in `views/gameCatalog.js`
   and the Scribble tools). Target: `--text` on `--accent-bg` with an accent border or inset
