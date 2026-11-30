@@ -36,7 +36,11 @@ Tage lang ohne Zettel, Chat-Chaos oder Erklärungen, und das System läuft ohne 
   weiterläuft.
 - Lokales WLAN beziehungsweise LAN; Verbindungsaussetzer kommen vor und werden automatisch
   aufgefangen.
-- Der Windows-Agent meldet laufende Spiele automatisch; Spielzeit muss niemand von Hand eintragen.
+- Der Windows-Agent meldet laufende Spiele automatisch, sobald das ausgewählte Event läuft, die
+  Person zugesagt hat, die Orga Spiele-Tracking freigeschaltet hat und die Einwilligung gültig ist;
+  Spielzeit muss dann niemand von Hand eintragen. Ohne diesen Kontext, bei Pause oder nach
+  Widerruf werden keine erkannten Spiele übertragen. Den genauen Ablauf beschreibt das Profil
+  (`server/public/js/views/profile.js`).
 
 ## Capabilities and Constraints
 

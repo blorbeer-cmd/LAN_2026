@@ -170,6 +170,17 @@ toasts. Toasts stay visible above an open dialog but must not cover its content 
 validation error that belongs to a dialog field is shown inline in the dialog, never only as a
 toast.
 
+The order and the `--layer-*` scale below apply to elements in the normal stacking context.
+Native top-layer elements — today the floating ActionMenu panels of bet and match actions
+(`.action-menu-panel[popover]`, see
+[`action-menu.md`](frontend-contracts/components/action-menu.md) "Schwebende Menüs") — sit above
+every `z-index` value and are deliberately outside the scale; no `z-index` is used to try to lift
+a toast or dialog over them. While such a menu is open, it stays in front of a toast where the two
+overlap. That is accepted: the menu is short-lived, closes on selection, Escape, outside click,
+resize or when its trigger scrolls away, and the toast's live region still announces the
+message. Before a follow-up dialog opens, the menu hides its popover synchronously, as its
+contract requires, so a dialog is never covered by an open menu.
+
 The current `z-index` values are still raw literals (see "Known deviations" below). The first
 change that touches stacking introduces a `--layer-*` token scale for this order in the `:root`
 block and migrates the shell, menu, dialog and toast layers to it. From then on, no new raw
