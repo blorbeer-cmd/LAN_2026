@@ -61,9 +61,9 @@ function playingSection(rules) {
   return section('playing', 'Spielpunkte', `
     <p>Für jedes Match mit eingetragenem Ergebnis bekommt jedes Teammitglied die Punkte seines Platzes. Spielstand, Teamgröße und Spieldauer spielen keine Rolle.</p>
     ${list('Spielpunkte je Matchplatz', match.map((value, index) => index === last - 1
-      ? { title: `Platz ${index + 1} und dahinter`, meta: `Der letzte Platz bringt immer ${points(rules.lastMatchPlacePoints)}, bei zwei Teams also ${points(match[0])} und ${points(rules.lastMatchPlacePoints)}`, value: points(value) }
+      ? { title: `Platz ${index + 1} und dahinter`, meta: `Wer allein Letzter wird, bekommt immer ${points(rules.lastMatchPlacePoints)}, bei zwei Teams also ${points(match[0])} und ${points(rules.lastMatchPlacePoints)}`, value: points(value) }
       : { title: `Platz ${index + 1}`, value: points(value) }))}
-    <p>Bei Gleichstand gibt es den abgerundeten Durchschnitt der belegten Plätze (Unentschieden zu zweit: je ${points(Math.floor((match[0] + rules.lastMatchPlacePoints) / 2))}). Spiele ohne Ergebnis zählen nicht.</p>
+    <p>Bei Gleichstand gibt es den abgerundeten Durchschnitt der belegten Plätze, auch auf dem letzten Platz (Unentschieden zu zweit: je ${points(Math.floor((match[0] + rules.lastMatchPlacePoints) / 2))}; zwei Zweite bei drei Teams: je ${points(Math.floor((match[1] + rules.lastMatchPlacePoints) / 2))}). Spiele ohne Ergebnis zählen nicht.</p>
     <p>Wird ein Turnier regulär abgeschlossen, gibt es zusätzlich je Teammitglied:</p>
     ${list('Turnierbonus je Platz', tournament.map((value, index) => ({
       title: `Turnier Platz ${index + 1}`,
@@ -81,7 +81,7 @@ function bettingSection(rules) {
     ])}
     <ol class="stack points-rules-steps">
       <li><strong>Tippen:</strong> Auf Matches, bei denen der Ersteller Wetten erlaubt hat, auf einzelne Turnierspiele und auf den Turniersieger. Du darfst auch auf dich oder dein eigenes Team tippen; wo angeboten, auch auf Unentschieden.</li>
-      <li><strong>Ändern:</strong> Bis die Tipps schließen, kannst du Team und Einsatz ändern oder den Tipp zurücknehmen. Die Tipps schließen, sobald ein Mitspieler oder Admin „Spiel starten“ wählt oder ein Ergebnis eingetragen wird; der Turniersieger-Tipp schließt mit dem Start des ersten Turnierspiels.</li>
+      <li><strong>Ändern:</strong> Bis die Tipps schließen, kannst du Team und Einsatz ändern oder den Tipp zurücknehmen. Die Tipps schließen, sobald ein Mitspieler oder Admin „Spiel starten“ wählt oder ein Ergebnis eingetragen wird. Der Turniersieger-Tipp schließt mit dem Start des ersten Turnierspiels oder schon vorher, wenn ein Mitspieler oder Admin „Turniersiegertipps schließen“ wählt.</li>
       <li><strong>Abrechnung:</strong> Der Topf besteht nur aus den Einsätzen. Gewinner bekommen ihren Einsatz zurück und gewinnen höchstens noch einmal so viel dazu; übrige Einsätze gehen anteilig zurück. Beispiel: 1 P. auf Team A, 15 P. auf Team B, A gewinnt: A bekommt 2 P., B bekommt 14 P. zurück. Gerundet wird auf ganze Punkte.</li>
       <li><strong>Erstattung:</strong> Hat niemand auf das Ergebnis getippt, wurde nur auf eine Seite getippt, endet ein Spiel unentschieden ohne Remis-Tipp, wird es abgebrochen oder ändert sich die Aufstellung, bekommt jeder seinen Einsatz zurück.</li>
     </ol>
