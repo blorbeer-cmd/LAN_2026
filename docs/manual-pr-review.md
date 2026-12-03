@@ -141,7 +141,9 @@ Cross-Review-Schleife für PR #123 starten
 ```
 
 Das gilt als Auftrag für neue Review-Runden mit festgelegtem Anbieter im Sinne von `AGENTS.md`.
-Ohne Angabe gelten **höchstens 6 Runden**; eine andere Zahl kann dazugeschrieben werden. Je Runde
+Ohne Angabe gelten standardmäßig **höchstens 6 Runden**; eine andere Zahl kann dazugeschrieben
+werden. Unabhängig davon gilt die Abbruchregel aus [PR-Abschluss](pr-completion.md) (Schritt 5):
+nach drei erfolglosen Fixrunden anhalten und den Grund nennen. Je Runde
 wartet der Implementierer auf grüne CI und Konfliktfreiheit für den aktuellen Head, startet das
 Review des anderen Anbieters, erkennt das Ergebnis über die bestehende 15-Minuten-Beobachtung,
 bewertet die Findings, behebt berechtigte mit Regressionstest, beantwortet und löst die Threads
@@ -163,11 +165,15 @@ und pusht. Ohne Findings endet die Schleife.
   12/2026). Voraussetzung: Claude Code installiert und angemeldet, `gh` angemeldet mit
   Schreibrecht für Review-Kommentare. Fehlt etwas, einmal informieren und pausieren.
 
-Eine Runde zählt nur mit belegtem Head: ein GitHub-Review am Commit des aktuellen Heads oder
-eine Antwort, die den vollständigen Head-SHA ausdrücklich nennt. Ein Kommentar ohne diesen Bezug
-kann von einem älteren Lauf stammen; die Runde bleibt dann offen. Nach `claude -p` prüft Codex
-am PR, dass das Review mit Marker für den geprüften Head veröffentlicht ist; ein beendeter
-Aufruf allein zählt nicht. Ohne gültiges Ergebnis nach etwa 30 Minuten einmal informieren und
+Eine Runde zählt nur mit belegtem Head und belegter Base. Beim Start hält der Implementierer
+Head- und Base-SHA fest und liest beide beim Eingang des Ergebnisses erneut von GitHub. Gültig
+ist ein GitHub-Review am Commit des aktuellen Heads oder eine Antwort, die den vollständigen
+Head-SHA ausdrücklich nennt, und nur, wenn die Base seitdem unverändert ist. Ein Kommentar ohne
+diesen Bezug kann von einem älteren Lauf stammen; hat sich die Base geändert oder ist sie nicht
+eindeutig zuzuordnen, bleibt die Runde offen und wird für den aktuellen Stand neu angefordert.
+Nach `claude -p` liest Codex am PR zurück, dass das Review mit Marker für Head und Base
+vollständig veröffentlicht ist; ein beendeter Aufruf allein zählt nicht. Fehlt es oder ist es
+unvollständig, einmal informieren und pausieren. Ohne gültiges Ergebnis nach etwa 30 Minuten einmal informieren und
 pausieren.
 
 Grenzen des GitHub-Reviews von Codex: Es meldet laut OpenAI nur P0 und P1

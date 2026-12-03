@@ -130,7 +130,8 @@ Push des eigenen Feature-Branches und Draft-PR. Der Nutzer kann diesen Abschluss
   [Manuelle PR-Reviews](docs/manual-pr-review.md).
 - „Cross-Review-Schleife für PR #<N> starten“ beauftragt solche Folgereviews mit dem jeweils
   anderen Anbieter (Claude → `@codex review` am PR, Codex → neue Claude-Session mit
-  `/pr-review`), höchstens 6 Runden. Ablauf, Haltepunkte und Grenzen: Abschnitt
+  `/pr-review`), standardmäßig höchstens 6 Runden; die Abbruchregel aus `docs/pr-completion.md`
+  bleibt bestehen. Ablauf, Haltepunkte und Grenzen: Abschnitt
   „Cross-Review-Schleife“ in [Manuelle PR-Reviews](docs/manual-pr-review.md).
 - Kein Agent approvt, aktiviert natives Auto-Merge oder pusht auf `main`. Der Implementierer darf
   nach ausdrücklicher Nutzerfreigabe mit `scripts/pr-completion.mjs` mergen; der Reviewer nie.
