@@ -149,15 +149,26 @@ und pusht. Ohne Findings endet die Schleife.
 
 - **Claude setzt um, Codex prüft:** Claude schreibt am PR einen Kommentar, der mit
   `@codex review` beginnt, den vollständigen Head-SHA nennt und darum bittet, auch P2-Findings
-  nach den „Review guidelines“ in `AGENTS.md` zu melden. Codex-Code-Review und eine
-  Codex-Cloud-Umgebung müssen für das Repository eingerichtet sein. Gültig ist nur die Antwort
-  von Codex zu genau diesem Head. Ohne Antwort nach etwa 30 Minuten einmal informieren und
-  pausieren; kein stiller Anbieterwechsel.
+  nach den „Review guidelines“ in `AGENTS.md` zu melden und den geprüften Head-SHA zu nennen.
+  Codex-Code-Review und eine Codex-Cloud-Umgebung müssen für das Repository eingerichtet sein.
+  Antwortet der Codex-Bot mit einem Einrichtungshinweis (z. B. „create an environment for this
+  repo“) oder einem anderen Einrichtungsfehler statt mit einem Review, einmal informieren und
+  pausieren, bis der Nutzer die Einrichtung bestätigt; kein stiller Anbieterwechsel.
 - **Codex setzt um, Claude prüft:** Codex startet auf dem Rechner eine neue Claude-Code-Session
-  ohne Verlauf, z. B.
-  `claude -p "/pr-review PR-URL – Runde der Cross-Review-Schleife des Nutzers"`. Der Aufruf endet
-  erst nach dem Review; das Ergebnis steht mit Marker am PR. Ist Claude Code nicht installiert
-  oder angemeldet, einmal informieren und pausieren.
+  ohne Verlauf. Weil diese nichts interaktiv freigeben kann, erhält sie die nötigen Werkzeuge
+  ausdrücklich, z. B.
+  `claude -p "/pr-review PR-URL – Runde der Cross-Review-Schleife des Nutzers" --allowedTools
+  "Read,Grep,Glob,Bash(git:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh api:*)"`
+  ([Claude Code: nichtinteraktiver Modus](https://code.claude.com/docs/en/headless), Stand
+  12/2026). Voraussetzung: Claude Code installiert und angemeldet, `gh` angemeldet mit
+  Schreibrecht für Review-Kommentare. Fehlt etwas, einmal informieren und pausieren.
+
+Eine Runde zählt nur mit belegtem Head: ein GitHub-Review am Commit des aktuellen Heads oder
+eine Antwort, die den vollständigen Head-SHA ausdrücklich nennt. Ein Kommentar ohne diesen Bezug
+kann von einem älteren Lauf stammen; die Runde bleibt dann offen. Nach `claude -p` prüft Codex
+am PR, dass das Review mit Marker für den geprüften Head veröffentlicht ist; ein beendeter
+Aufruf allein zählt nicht. Ohne gültiges Ergebnis nach etwa 30 Minuten einmal informieren und
+pausieren.
 
 Grenzen des GitHub-Reviews von Codex: Es meldet laut OpenAI nur P0 und P1
 ([Codex code review in GitHub](https://developers.openai.com/codex/integrations/github), Stand
