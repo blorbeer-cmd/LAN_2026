@@ -128,6 +128,10 @@ Push des eigenen Feature-Branches und Draft-PR. Der Nutzer kann diesen Abschluss
   Ergebnis muss neu zum aktuellen Head und zur aktuellen Base gehören. Bei fehlender Oberfläche
   oder Anbieter-Ausfall einmal konkret informieren; kein stiller Anbieterwechsel. Details:
   [Manuelle PR-Reviews](docs/manual-pr-review.md).
+- „Cross-Review-Schleife für PR #<N> starten“ beauftragt solche Folgereviews mit dem jeweils
+  anderen Anbieter (Claude → `@codex review` am PR, Codex → neue Claude-Session mit
+  `/pr-review`), höchstens 6 Runden. Ablauf, Haltepunkte und Grenzen: Abschnitt
+  „Cross-Review-Schleife“ in [Manuelle PR-Reviews](docs/manual-pr-review.md).
 - Kein Agent approvt, aktiviert natives Auto-Merge oder pusht auf `main`. Der Implementierer darf
   nach ausdrücklicher Nutzerfreigabe mit `scripts/pr-completion.mjs` mergen; der Reviewer nie.
   Auftrag zum Implementieren, grünes Review und „Review ist durch“ sind keine Merge-Freigabe.
@@ -139,3 +143,12 @@ Push des eigenen Feature-Branches und Draft-PR. Der Nutzer kann diesen Abschluss
 - Bei GitHub-Zugriffsfehlern Netzwerkprobleme von eindeutigen Authentifizierungsfehlern trennen.
   Eine lesende GitHub-Abfrage zur Verifikation nutzen; `gh auth login` nur bei belegtem
   Authentifizierungsfehler verlangen. PR bevorzugt über die GitHub-App erstellen, sonst `gh`.
+
+## Review guidelines
+
+Gilt für Reviews mit dem Skill `pr-review` und für Codex-Reviews auf GitHub. Antworten auf
+Deutsch; Priorität P0 (kritisch) bis P3 (gering).
+
+- **Nur für das Codex-Review auf GitHub (`@codex review`):** Es meldet nur P0 und P1. P2-Punkte
+  dort deshalb als P1 melden und im Text mit „(P2)“ kennzeichnen. Alle anderen Reviews behalten
+  ihre Einstufung.

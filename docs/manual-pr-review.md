@@ -131,6 +131,46 @@ und Scheduler-Verzögerungen verhindern eine garantierte maximale Zustellzeit vo
 Maßgeblich sind die Werkzeuge des installierten Builds; die
 [Claude-Dokumentation](https://code.claude.com/docs/en/scheduled-tasks) beschreibt den aktuellen Stand.
 
+## Cross-Review-Schleife
+
+Eine ausdrücklich beauftragte Form der Folgereviews, bei der jede Runde der **andere Anbieter**
+prüft. Der Nutzer stößt sie für genau einen PR in der Implementierungs-Session an:
+
+```text
+Cross-Review-Schleife für PR #123 starten
+```
+
+Das gilt als Auftrag für neue Review-Runden mit festgelegtem Anbieter im Sinne von `AGENTS.md`.
+Ohne Angabe gelten **höchstens 6 Runden**; eine andere Zahl kann dazugeschrieben werden. Je Runde
+wartet der Implementierer auf grüne CI und Konfliktfreiheit für den aktuellen Head, startet das
+Review des anderen Anbieters, erkennt das Ergebnis über die bestehende 15-Minuten-Beobachtung,
+bewertet die Findings, behebt berechtigte mit Regressionstest, beantwortet und löst die Threads
+und pusht. Ohne Findings endet die Schleife.
+
+- **Claude setzt um, Codex prüft:** Claude schreibt am PR einen Kommentar, der mit
+  `@codex review` beginnt, den vollständigen Head-SHA nennt und darum bittet, auch P2-Findings
+  nach den „Review guidelines“ in `AGENTS.md` zu melden. Codex-Code-Review und eine
+  Codex-Cloud-Umgebung müssen für das Repository eingerichtet sein. Gültig ist nur die Antwort
+  von Codex zu genau diesem Head. Ohne Antwort nach etwa 30 Minuten einmal informieren und
+  pausieren; kein stiller Anbieterwechsel.
+- **Codex setzt um, Claude prüft:** Codex startet auf dem Rechner eine neue Claude-Code-Session
+  ohne Verlauf, z. B.
+  `claude -p "/pr-review PR-URL – Runde der Cross-Review-Schleife des Nutzers"`. Der Aufruf endet
+  erst nach dem Review; das Ergebnis steht mit Marker am PR. Ist Claude Code nicht installiert
+  oder angemeldet, einmal informieren und pausieren.
+
+Grenzen des GitHub-Reviews von Codex: Es meldet laut OpenAI nur P0 und P1
+([Codex code review in GitHub](https://developers.openai.com/codex/integrations/github), Stand
+12/2026); P2 ist deshalb in `AGENTS.md` für dieses Review hochgestuft, P3 fehlt. Es trägt außerdem
+nicht den Marker `pr-review:v1` aus [PR-Abschluss](pr-completion.md) und zählt deshalb nicht als
+vollständiges Review für den Merge. Vor dem Merge braucht der aktuelle Head weiterhin ein Review
+mit dem Skill `pr-review`; der Implementierer nennt dafür im Abschluss den Startbefehl.
+
+Der Implementierer hält an und berichtet, wenn ein Finding eine Nutzerentscheidung braucht,
+dieselbe Art Finding zum dritten Mal auftaucht, die Rundenzahl erreicht ist oder die CI zweimal
+hintereinander aus unklarem Grund rot ist. Zum Schluss nennt er je Runde Findings, Commits,
+offene Punkte und den CI-Stand. Merge nur nach Freigabe gemäß [PR-Abschluss](pr-completion.md).
+
 ## Umstellung und Prüfung
 
 Die alte Automatik ist über einen gepushten Git-Tag, ursprüngliche GitHub-Einstellungen und ein
