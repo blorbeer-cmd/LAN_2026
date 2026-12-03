@@ -131,6 +131,89 @@ und Scheduler-Verzögerungen verhindern eine garantierte maximale Zustellzeit vo
 Maßgeblich sind die Werkzeuge des installierten Builds; die
 [Claude-Dokumentation](https://code.claude.com/docs/en/scheduled-tasks) beschreibt den aktuellen Stand.
 
+## Cross-Review-Schleife
+
+Eine ausdrücklich beauftragte Form der Folgereviews, bei der jede Runde der **andere Anbieter**
+prüft. Der Nutzer stößt sie für genau einen PR in der Implementierungs-Session an:
+
+```text
+Cross-Review-Schleife für PR #123 starten
+```
+
+Das gilt als Auftrag für neue Review-Runden mit festgelegtem Anbieter im Sinne von `AGENTS.md`.
+Ohne Angabe gelten standardmäßig **höchstens 6 Runden**; eine andere Zahl kann dazugeschrieben
+werden. Unabhängig davon gilt die Abbruchregel aus [PR-Abschluss](pr-completion.md) (Schritt 5):
+nach drei erfolglosen Fixrunden anhalten und den Grund nennen. Je Runde
+wartet der Implementierer auf grüne CI und Konfliktfreiheit für den aktuellen Head, startet das
+Review des anderen Anbieters, erkennt das Ergebnis über die bestehende 15-Minuten-Beobachtung,
+bewertet die Findings, behebt berechtigte mit Regressionstest, beantwortet und löst die Threads
+und pusht. Ohne Findings endet die Schleife.
+
+- **Claude setzt um, Codex prüft:** Claude schreibt am PR einen Kommentar, der mit
+  `@codex review` beginnt, den vollständigen Head-SHA nennt und darum bittet, auch P2-Findings
+  nach den „Review guidelines“ in `AGENTS.md` zu melden und den geprüften Head-SHA zu nennen.
+  Codex-Code-Review und eine Codex-Cloud-Umgebung müssen für das Repository eingerichtet sein.
+  Antwortet der Codex-Bot mit einem Einrichtungshinweis (z. B. „create an environment for this
+  repo“) oder einem anderen Einrichtungsfehler statt mit einem Review, einmal informieren und
+  pausieren, bis der Nutzer die Einrichtung bestätigt; kein stiller Anbieterwechsel.
+- **Codex setzt um, Claude prüft:** Codex startet auf dem Rechner eine neue Claude-Code-Session
+  ohne Verlauf. Sie erhält **nur Leserechte** und veröffentlicht nichts selbst (Probelauf des
+  Review-Skills). Eine Werkzeugfreigabe allein schränkt nichts ein, weil Freigaben aus
+  persönlichen oder lokalen Einstellungen weiter gelten. Der Aufruf begrenzt deshalb die
+  verfügbaren Werkzeuge (`--tools` ohne Edit und Write), lädt nur die Projekteinstellungen
+  (`--setting-sources project`), lädt keine MCP-Server (`--strict-mcp-config`) und lehnt alles
+  nicht ausdrücklich Freigegebene ab (`--permission-mode dontAsk`), z. B.
+
+  ```text
+  claude -p "/pr-review PR-URL – Runde der Cross-Review-Schleife des Nutzers, Probelauf ohne Veröffentlichung, Bericht mit pr-review-Marker ausgeben" --tools "Read,Grep,Glob,Bash" --setting-sources project --strict-mcp-config --permission-mode dontAsk --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*)" > DATEI_AUSSERHALB_DES_REPOS
+  ```
+
+  ([Claude Code: nichtinteraktiver Modus](https://code.claude.com/docs/en/headless) und
+  [Freigabemuster](https://code.claude.com/docs/en/permissions); Optionen laut `claude --help`,
+  Stand 12/2026). Codex
+  veröffentlicht den Bericht danach **unverändert** mit genau einem festen Schritt als
+  COMMENT-Review am geprüften Commit:
+
+  ```text
+  gh api -X POST repos/blorbeer-cmd/LAN_2026/pulls/NUMMER/reviews -f event=COMMENT -f commit_id=HEAD_SHA -F body=@DATEI
+  ```
+
+  Er ändert den Bericht nicht und leitet daraus keine anderen Aktionen ab. Die Claude-Session
+  braucht nur Leserecht; der veröffentlichende Schritt braucht Schreibrecht für Pull Requests
+  („Pull requests: write“ bei einem Fine-grained Token, laut
+  [GitHub: Create a review](https://docs.github.com/en/rest/pulls/reviews#create-a-review-for-a-pull-request)).
+  Fehlt Claude Code
+  oder die Anmeldung, ist der Bericht leer oder fehlt der Marker, einmal informieren und
+  pausieren.
+
+Eine Runde zählt nur mit einem verwertbaren Ergebnis des erwarteten Reviewers für den aktuellen
+Head und die aktuelle Base. Beim Start hält der Implementierer Head- und Base-SHA fest und liest
+beide beim Eingang erneut von GitHub. Gültig ist
+
+- vom Codex-Bot: ein Review am Commit des aktuellen Heads oder eine Antwort mit vollständigem
+  Head-SHA, das Findings enthält oder ausdrücklich keine Findings feststellt, bei seitdem
+  unveränderter Base;
+- vom Review-Skill: ein Review mit Marker `pr-review:v1`, dessen `head` und `base` dem aktuellen
+  Stand entsprechen und dessen `verdict` `pass` oder `changes-required` ist.
+
+Nicht gültig sind Einrichtungshinweise und -fehler, leere Reviews ohne Befund (auch am richtigen
+Commit), `verdict=incomplete`, Kommentare ohne Bezug zum Head und Ergebnisse zu einer geänderten
+oder unklaren Base. Die Runde bleibt dann offen und wird für den aktuellen Stand neu angefordert;
+bei Einrichtungsfehlern gilt der Halt oben. Ohne gültiges Ergebnis nach etwa 30 Minuten einmal
+informieren und pausieren.
+
+Grenzen des GitHub-Reviews von Codex: Es meldet laut OpenAI nur P0 und P1
+([Codex code review in GitHub](https://developers.openai.com/codex/integrations/github), Stand
+12/2026); P2 ist deshalb in `AGENTS.md` für dieses Review hochgestuft, P3 fehlt. Es trägt außerdem
+nicht den Marker `pr-review:v1` aus [PR-Abschluss](pr-completion.md) und zählt deshalb nicht als
+vollständiges Review für den Merge. Vor dem Merge braucht der aktuelle Head weiterhin ein Review
+mit dem Skill `pr-review`; der Implementierer nennt dafür im Abschluss den Startbefehl.
+
+Der Implementierer hält an und berichtet, wenn ein Finding eine Nutzerentscheidung braucht,
+dieselbe Art Finding zum dritten Mal auftaucht, die Rundenzahl erreicht ist oder die CI zweimal
+hintereinander aus unklarem Grund rot ist. Zum Schluss nennt er je Runde Findings, Commits,
+offene Punkte und den CI-Stand. Merge nur nach Freigabe gemäß [PR-Abschluss](pr-completion.md).
+
 ## Umstellung und Prüfung
 
 Die alte Automatik ist über einen gepushten Git-Tag, ursprüngliche GitHub-Einstellungen und ein
