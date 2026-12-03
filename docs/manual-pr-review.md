@@ -158,14 +158,19 @@ und pusht. Ohne Findings endet die Schleife.
   pausieren, bis der Nutzer die Einrichtung bestätigt; kein stiller Anbieterwechsel.
 - **Codex setzt um, Claude prüft:** Codex startet auf dem Rechner eine neue Claude-Code-Session
   ohne Verlauf. Sie erhält **nur Leserechte** und veröffentlicht nichts selbst (Probelauf des
-  Review-Skills), z. B.
+  Review-Skills). Eine Werkzeugfreigabe allein schränkt nichts ein, weil Freigaben aus
+  persönlichen oder lokalen Einstellungen weiter gelten. Der Aufruf begrenzt deshalb die
+  verfügbaren Werkzeuge (`--tools` ohne Edit und Write), lädt nur die Projekteinstellungen
+  (`--setting-sources project`), lädt keine MCP-Server (`--strict-mcp-config`) und lehnt alles
+  nicht ausdrücklich Freigegebene ab (`--permission-mode dontAsk`), z. B.
 
   ```text
-  claude -p "/pr-review PR-URL – Runde der Cross-Review-Schleife des Nutzers, Probelauf ohne Veröffentlichung, Bericht mit pr-review-Marker ausgeben" --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*)" > DATEI_AUSSERHALB_DES_REPOS
+  claude -p "/pr-review PR-URL – Runde der Cross-Review-Schleife des Nutzers, Probelauf ohne Veröffentlichung, Bericht mit pr-review-Marker ausgeben" --tools "Read,Grep,Glob,Bash" --setting-sources project --strict-mcp-config --permission-mode dontAsk --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*)" > DATEI_AUSSERHALB_DES_REPOS
   ```
 
   ([Claude Code: nichtinteraktiver Modus](https://code.claude.com/docs/en/headless) und
-  [Freigabemuster](https://code.claude.com/docs/en/permissions), Stand 12/2026). Codex
+  [Freigabemuster](https://code.claude.com/docs/en/permissions); Optionen laut `claude --help`,
+  Stand 12/2026). Codex
   veröffentlicht den Bericht danach **unverändert** mit genau einem festen Schritt als
   COMMENT-Review am geprüften Commit:
 
@@ -173,7 +178,11 @@ und pusht. Ohne Findings endet die Schleife.
   gh api -X POST repos/blorbeer-cmd/LAN_2026/pulls/NUMMER/reviews -f event=COMMENT -f commit_id=HEAD_SHA -F body=@DATEI
   ```
 
-  Er ändert den Bericht nicht und leitet daraus keine anderen Aktionen ab. Fehlt Claude Code
+  Er ändert den Bericht nicht und leitet daraus keine anderen Aktionen ab. Die Claude-Session
+  braucht nur Leserecht; der veröffentlichende Schritt braucht Schreibrecht für Pull Requests
+  („Pull requests: write“ bei einem Fine-grained Token, laut
+  [GitHub: Create a review](https://docs.github.com/en/rest/pulls/reviews#create-a-review-for-a-pull-request)).
+  Fehlt Claude Code
   oder die Anmeldung, ist der Bericht leer oder fehlt der Marker, einmal informieren und
   pausieren.
 
