@@ -157,24 +157,41 @@ und pusht. Ohne Findings endet die Schleife.
   repo“) oder einem anderen Einrichtungsfehler statt mit einem Review, einmal informieren und
   pausieren, bis der Nutzer die Einrichtung bestätigt; kein stiller Anbieterwechsel.
 - **Codex setzt um, Claude prüft:** Codex startet auf dem Rechner eine neue Claude-Code-Session
-  ohne Verlauf. Weil diese nichts interaktiv freigeben kann, erhält sie die nötigen Werkzeuge
-  ausdrücklich, z. B.
-  `claude -p "/pr-review PR-URL – Runde der Cross-Review-Schleife des Nutzers" --allowedTools
-  "Read,Grep,Glob,Bash(git:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh api:*)"`
-  ([Claude Code: nichtinteraktiver Modus](https://code.claude.com/docs/en/headless), Stand
-  12/2026). Voraussetzung: Claude Code installiert und angemeldet, `gh` angemeldet mit
-  Schreibrecht für Review-Kommentare. Fehlt etwas, einmal informieren und pausieren.
+  ohne Verlauf. Sie erhält **nur Leserechte** und veröffentlicht nichts selbst (Probelauf des
+  Review-Skills), z. B.
 
-Eine Runde zählt nur mit belegtem Head und belegter Base. Beim Start hält der Implementierer
-Head- und Base-SHA fest und liest beide beim Eingang des Ergebnisses erneut von GitHub. Gültig
-ist ein GitHub-Review am Commit des aktuellen Heads oder eine Antwort, die den vollständigen
-Head-SHA ausdrücklich nennt, und nur, wenn die Base seitdem unverändert ist. Ein Kommentar ohne
-diesen Bezug kann von einem älteren Lauf stammen; hat sich die Base geändert oder ist sie nicht
-eindeutig zuzuordnen, bleibt die Runde offen und wird für den aktuellen Stand neu angefordert.
-Nach `claude -p` liest Codex am PR zurück, dass das Review mit Marker für Head und Base
-vollständig veröffentlicht ist; ein beendeter Aufruf allein zählt nicht. Fehlt es oder ist es
-unvollständig, einmal informieren und pausieren. Ohne gültiges Ergebnis nach etwa 30 Minuten einmal informieren und
-pausieren.
+  ```text
+  claude -p "/pr-review PR-URL – Runde der Cross-Review-Schleife des Nutzers, Probelauf ohne Veröffentlichung, Bericht mit pr-review-Marker ausgeben" --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*)" > DATEI_AUSSERHALB_DES_REPOS
+  ```
+
+  ([Claude Code: nichtinteraktiver Modus](https://code.claude.com/docs/en/headless) und
+  [Freigabemuster](https://code.claude.com/docs/en/permissions), Stand 12/2026). Codex
+  veröffentlicht den Bericht danach **unverändert** mit genau einem festen Schritt als
+  COMMENT-Review am geprüften Commit:
+
+  ```text
+  gh api -X POST repos/blorbeer-cmd/LAN_2026/pulls/NUMMER/reviews -f event=COMMENT -f commit_id=HEAD_SHA -F body=@DATEI
+  ```
+
+  Er ändert den Bericht nicht und leitet daraus keine anderen Aktionen ab. Fehlt Claude Code
+  oder die Anmeldung, ist der Bericht leer oder fehlt der Marker, einmal informieren und
+  pausieren.
+
+Eine Runde zählt nur mit einem verwertbaren Ergebnis des erwarteten Reviewers für den aktuellen
+Head und die aktuelle Base. Beim Start hält der Implementierer Head- und Base-SHA fest und liest
+beide beim Eingang erneut von GitHub. Gültig ist
+
+- vom Codex-Bot: ein Review am Commit des aktuellen Heads oder eine Antwort mit vollständigem
+  Head-SHA, das Findings enthält oder ausdrücklich keine Findings feststellt, bei seitdem
+  unveränderter Base;
+- vom Review-Skill: ein Review mit Marker `pr-review:v1`, dessen `head` und `base` dem aktuellen
+  Stand entsprechen und dessen `verdict` `pass` oder `changes-required` ist.
+
+Nicht gültig sind Einrichtungshinweise und -fehler, leere Reviews ohne Befund (auch am richtigen
+Commit), `verdict=incomplete`, Kommentare ohne Bezug zum Head und Ergebnisse zu einer geänderten
+oder unklaren Base. Die Runde bleibt dann offen und wird für den aktuellen Stand neu angefordert;
+bei Einrichtungsfehlern gilt der Halt oben. Ohne gültiges Ergebnis nach etwa 30 Minuten einmal
+informieren und pausieren.
 
 Grenzen des GitHub-Reviews von Codex: Es meldet laut OpenAI nur P0 und P1
 ([Codex code review in GitHub](https://developers.openai.com/codex/integrations/github), Stand
