@@ -88,6 +88,24 @@ export function getDatePoll(pollId: string): DatePollRow | undefined {
   return db.prepare('SELECT * FROM event_date_polls WHERE id = ?').get(pollId) as DatePollRow | undefined;
 }
 
+// A shared poll link names one round, but the poll card always shows the
+// newest round of its series. Resolve to that round so a link copied before
+// "Neue Runde" still lands on the card people can answer now.
+export function getLatestDatePollRound(pollId: string): { eventId: string; pollId: string } | undefined {
+  const row = db
+    .prepare(
+      `SELECT latest.event_id AS eventId, latest.id AS pollId
+         FROM event_date_polls shared
+         JOIN event_date_polls latest
+           ON latest.event_id = shared.event_id AND latest.decision_key = shared.decision_key
+        WHERE shared.id = ?
+        ORDER BY latest.round_number DESC
+        LIMIT 1`,
+    )
+    .get(pollId) as { eventId: string; pollId: string } | undefined;
+  return row;
+}
+
 export function getDatePollForEvent(eventId: string, pollId: string): DatePollRow | undefined {
   const poll = getDatePoll(pollId);
   return poll && poll.event_id === eventId ? poll : undefined;

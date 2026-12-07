@@ -618,6 +618,16 @@ test('rounds are numbered per poll and earlier rounds remain in history', async 
   assert.deepEqual(rounds.map((poll: { roundNumber: number }) => poll.roundNumber), [2, 1]);
   assert.equal(rounds[0].status, 'closed');
   assert.equal(rounds[1].status, 'closed');
+
+  // A short share link copied in round 1 opens the series' newest round.
+  const sharedEarly = await request(app).get(`/u/${first.body.id}`);
+  assert.equal(sharedEarly.status, 302);
+  assert.equal(sharedEarly.headers.location, `/?eventId=${eventId}#eventPolls/${second.body.id}`);
+  const sharedUnrelated = await request(app).get(`/u/${unrelated.body.id}`);
+  assert.equal(sharedUnrelated.headers.location, `/?eventId=${eventId}#eventPolls/${unrelated.body.id}`);
+  const sharedUnknown = await request(app).get('/u/does-not-exist');
+  assert.equal(sharedUnknown.status, 302);
+  assert.equal(sharedUnknown.headers.location, '/#eventPolls');
 });
 
 test('only a series manager can repeat it, legacy ended states reopen, and deleting removes every round', async () => {
