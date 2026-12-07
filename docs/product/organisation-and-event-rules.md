@@ -219,9 +219,13 @@ Diese Datei enthält die aus dem Designkern verschobenen Regeln zu Sitzstatus, B
   an anonymous poll still names its creator. The TV kiosk shows no polls. An open round shows the viewer's answer state as
   „Deine Antwort fehlt“ or „Beantwortet“; rounds still waiting for the viewer's answer come first
   and start expanded. The creator's compact „Beenden“ (open) or „Neue Runde“ (ended) is a header
-  button, while „Stimmen ansehen“, „Bearbeiten“, „Erinnern (N)“, „Wieder öffnen“ and „Löschen“
-  remain in the card header while collapsed and share one „Aktion“ menu. A viewer with only one of
-  them — typically a member with „Stimmen ansehen“ — gets it as a direct button instead; opening one
+  button, while „Stimmen ansehen“, „Bearbeiten“, „Erinnern (N)“, „Wieder öffnen“, „Link kopieren“
+  and „Löschen“ remain in the card header while collapsed and share one „Aktion“ menu. A viewer with
+  only one of them (typically a member whose only action is „Link kopieren“) gets it as a direct
+  button instead. „Link kopieren“ is available to every viewer and copies the short link
+  `/u/<pollId>`; opening it (after the login gate if needed) switches to the poll's event and
+  highlights the card of the series' newest round, so a link copied before „Neue Runde“ keeps
+  working. A deleted poll's link opens Umfragen. Opening one
   poll's menu closes every other poll menu, clicking outside or pressing Escape closes it, and its
   card is raised above later siblings while the menu is open. Earlier rounds live in a nested,
   initially collapsed history with one compact row per round (round, end date, answered count and

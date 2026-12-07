@@ -292,6 +292,27 @@ test('confirmed participants use clear poll modes, finish a round and keep resul
   assert.equal(await memberPoll.locator('.event-poll-counts').count(), 0, 'the withheld interim result shows no counts either');
   assert.equal(await memberPoll.locator('.event-poll-bar').count(), 0, 'nor a result bar');
 
+  // „Link kopieren“ copies a short link that opens this exact poll card.
+  const sharedPollId = (await ownerPoll.getAttribute('data-poll-card')) as string;
+  await ownerPage.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText(value: string) {
+          (window as unknown as { __copiedPollLink?: string }).__copiedPollLink = value;
+          return Promise.resolve();
+        },
+      },
+    });
+  });
+  await choosePollAction(ownerPoll, '[data-share-poll]');
+  await ownerPage.locator('.toast', { hasText: 'Link kopiert.' }).waitFor();
+  const sharedLink = await ownerPage.evaluate(() => (window as unknown as { __copiedPollLink?: string }).__copiedPollLink);
+  assert.equal(sharedLink, `${BASE_URL}/u/${sharedPollId}`);
+  await memberPage.goto(sharedLink);
+  await memberPage.locator(`[data-poll-card="${sharedPollId}"].search-target-highlight`).waitFor();
+  assert.equal(new URL(memberPage.url()).hash, `#eventPolls/${sharedPollId}`);
+
   await ownerPage.reload();
   await ownerPage.waitForSelector('#app:not([hidden])');
   await navigate(ownerPage, 'eventPolls');
