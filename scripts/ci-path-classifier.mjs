@@ -33,6 +33,7 @@ export const VIEW_DOMAIN_OWNERS = new Map([
   ["music.js", "flows"],
   ["myStats.js", "flows"],
   ["playerDetail.js", "flows"],
+  ["potluck.js", "flows"],
   ["profile.js", "auth,flows"],
   ["seating.js", "flows"],
   ["tournament.js", "flows"],

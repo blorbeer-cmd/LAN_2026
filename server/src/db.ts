@@ -6179,6 +6179,40 @@ registerMigration({ version: 140, name: 'store optional server details on open m
     db.exec('ALTER TABLE matchmaking_draws ADD COLUMN server_password TEXT');
 } });
 
+registerMigration({ version: 141, name: 'add potluck lists for things people bring along', up: () => {
+  // Mitbring-Listen (a New Year's buffet, a barbecue): one list per occasion,
+  // everyone enters what they bring under one of the list's categories. The
+  // categories are a small JSON array on the list so the creator can adapt
+  // them; an entry keeps its category label. The creator may leave the
+  // instance without taking everybody's entries along, so the list keeps
+  // living with an unknown creator; an entry belongs to its author alone.
+  db.exec(`CREATE TABLE IF NOT EXISTS potluck_lists (
+      id          TEXT PRIMARY KEY,
+      event_id    TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+      title       TEXT NOT NULL,
+      notes       TEXT,
+      starts_at   INTEGER,
+      categories  TEXT NOT NULL,
+      created_by  TEXT REFERENCES players(id) ON DELETE SET NULL,
+      created_at  INTEGER NOT NULL,
+      updated_at  INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_potluck_lists_event ON potluck_lists(event_id, created_at);
+    CREATE TABLE IF NOT EXISTS potluck_entries (
+      id          TEXT PRIMARY KEY,
+      list_id     TEXT NOT NULL REFERENCES potluck_lists(id) ON DELETE CASCADE,
+      player_id   TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+      category    TEXT NOT NULL,
+      description TEXT NOT NULL,
+      servings    INTEGER,
+      tags        TEXT NOT NULL DEFAULT '',
+      created_at  INTEGER NOT NULL,
+      updated_at  INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_potluck_entries_list ON potluck_entries(list_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_potluck_entries_player ON potluck_entries(player_id);`);
+} });
+
 runRegisteredMigrations();
 
 // The active default-group role is the source of truth for instance admin

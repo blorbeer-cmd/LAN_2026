@@ -1312,3 +1312,52 @@ flowTest('Essensbestellung: marking a position paid does not scroll the Essen vi
     `expected the scroll position to stay near ${scrollTopBeforeToggle}, was ${scrollTopAfterToggle}`
   );
 });
+
+flowTest('Mitbring-Liste: anlegen, eintragen, Lücken je Kategorie sehen, eigenen Eintrag ändern und Liste löschen', async () => {
+  await switchIdentityAndOpenFoodOrders('E2E Alice Pro');
+  await page.click('#potluck-new-btn');
+  await page.fill('#potluck-title-input', 'Silvester-Buffet');
+  await page.fill('#potluck-notes', 'Buffet ab 20 Uhr');
+  // The categories start with the defaults; one is added at the end.
+  await page.locator('#potluck-categories').evaluate((element) => {
+    (element as HTMLTextAreaElement).value += '\nDeko';
+  });
+  await page.click('#potluck-list-form button[type="submit"]');
+  const card = page.locator('[data-potluck-card]', { hasText: 'Silvester-Buffet' });
+  await card.waitFor();
+  await card.getByText('Buffet ab 20 Uhr').waitFor();
+  assert.deepEqual(
+    await card.locator('.potluck-category h3').allTextContents(),
+    ['Hauptgericht', 'Salat & Beilage', 'Dessert', 'Snacks', 'Getränke', 'Sonstiges', 'Deko'],
+  );
+  assert.equal(await card.locator('.potluck-category-empty').count(), 7);
+
+  await card.getByRole('button', { name: 'Eintragen' }).click();
+  await page.fill('#potluck-entry-description', 'Tiramisu');
+  await page.selectOption('#potluck-entry-category', 'Dessert');
+  await page.fill('#potluck-entry-servings', '8');
+  await page.getByLabel('vegetarisch').check();
+  await page.click('#potluck-entry-form button[type="submit"]');
+  const dessert = card.locator('.potluck-category', { has: page.locator('h3', { hasText: 'Dessert' }) });
+  await dessert.locator('.potluck-entry', { hasText: 'Tiramisu' }).waitFor();
+  assert.equal(await dessert.locator('.badge').textContent(), '1');
+  assert.match((await dessert.locator('.potluck-entry').textContent()) ?? '', /für 8/);
+  await dessert.locator('.chip', { hasText: 'vegetarisch' }).waitFor();
+  assert.equal(await card.locator('.potluck-category-empty').count(), 6);
+  await assertNoOverflow(card);
+  await assertNoOverflow(page.locator('#view-container'));
+
+  // The own entry moves to another category; the old one shows its gap again.
+  await dessert.getByRole('button', { name: 'Tiramisu bearbeiten' }).click();
+  await page.selectOption('#potluck-entry-category', 'Snacks');
+  await page.click('#potluck-entry-form button[type="submit"]');
+  const snacks = card.locator('.potluck-category', { has: page.locator('h3', { hasText: 'Snacks' }) });
+  await snacks.locator('.potluck-entry', { hasText: 'Tiramisu' }).waitFor();
+  await dessert.locator('.potluck-category-empty').waitFor();
+
+  await card.locator('.food-order-card-header-end .action-menu > summary').click();
+  await card.locator('.action-menu[open] [data-potluck-delete-list]').click();
+  await page.getByRole('button', { name: 'Löschen', exact: true }).last().click();
+  await card.waitFor({ state: 'detached' });
+  await page.getByText('Noch keine Mitbring-Listen.').waitFor();
+});

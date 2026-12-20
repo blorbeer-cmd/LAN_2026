@@ -1,0 +1,62 @@
+// DOM-free helpers for Mitbring-Listen (views/potluck.js). The server keeps
+// the same default categories and tag keys (src/routes/potluck.ts).
+
+export const POTLUCK_DEFAULT_CATEGORIES = Object.freeze([
+  'Hauptgericht',
+  'Salat & Beilage',
+  'Dessert',
+  'Snacks',
+  'Getränke',
+  'Sonstiges',
+]);
+
+export const POTLUCK_TAG_LABELS = Object.freeze({
+  vegetarian: 'vegetarisch',
+  vegan: 'vegan',
+  gluten_free: 'glutenfrei',
+  lactose_free: 'laktosefrei',
+  nuts: 'enthält Nüsse',
+  alcohol: 'enthält Alkohol',
+});
+
+const MAX_CATEGORIES = 12;
+const MAX_CATEGORY_LENGTH = 30;
+
+// One group per category in the list's own order, each with its entries.
+// An entry whose category is no longer part of the list (should not happen,
+// the server refuses that) still shows up at the end instead of vanishing.
+export function groupPotluckEntries(list) {
+  const groups = list.categories.map((category, index) => ({ category, index, entries: [] }));
+  const byCategory = new Map(groups.map((group) => [group.category, group]));
+  for (const entry of list.entries) {
+    let group = byCategory.get(entry.category);
+    if (!group) {
+      group = { category: entry.category, index: groups.length, entries: [] };
+      groups.push(group);
+      byCategory.set(entry.category, group);
+    }
+    group.entries.push(entry);
+  }
+  return groups;
+}
+
+// Turns the "eine pro Zeile" textarea into the category array the server
+// expects, with the same limits, so mistakes surface before the request.
+export function parseCategoryLines(text) {
+  const categories = [];
+  const seen = new Set();
+  for (const line of String(text ?? '').split('\n')) {
+    const name = line.trim();
+    if (!name) continue;
+    if (name.length > MAX_CATEGORY_LENGTH) {
+      return { error: `Eine Kategorie darf höchstens ${MAX_CATEGORY_LENGTH} Zeichen lang sein.` };
+    }
+    const key = name.toLocaleLowerCase('de-DE');
+    if (seen.has(key)) return { error: `Die Kategorie „${name}“ steht doppelt in der Liste.` };
+    seen.add(key);
+    categories.push(name);
+  }
+  if (categories.length === 0) return { error: 'Bitte mindestens eine Kategorie angeben.' };
+  if (categories.length > MAX_CATEGORIES) return { error: `Höchstens ${MAX_CATEGORIES} Kategorien.` };
+  return { categories };
+}

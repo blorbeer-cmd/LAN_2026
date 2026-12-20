@@ -29,6 +29,7 @@ import { draftRouter } from './draft';
 import { broadcastsRouter } from './broadcasts';
 import { infoBoardRouter } from './infoBoard';
 import { foodOrdersRouter } from './foodOrders';
+import { potluckRouter } from './potluck';
 import { checklistRouter } from './checklist';
 import { quizRouter } from './quiz';
 import { arcadeRouter } from './arcade';
@@ -255,6 +256,7 @@ apiRouter.use('/newsticker', newstickerRouter);
 apiRouter.use('/results', resultsRouter);
 apiRouter.use('/info', infoBoardRouter);
 apiRouter.use('/food-orders', requireActiveEventFeatureMutation('food'), foodOrdersRouter);
+apiRouter.use('/potluck', requireActiveEventFeatureMutation('food'), potluckRouter);
 // Packliste and To-Dos are two switchable areas now, so the router guards
 // them separately (see checklist.ts) instead of putting one feature in front
 // of both.

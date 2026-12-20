@@ -40,6 +40,7 @@ import {
 } from '../foodOrderModel.js';
 import { createDeferredInteractiveRender } from '../deferredInteractiveRender.js';
 import { actionMenuHtml, wireActionMenus } from '../actionMenu.js';
+import { clearPotluckCache, potluckSectionHtml, refreshPotluck, wirePotluckSection } from './potluck.js';
 
 export { normalizePaypalInput, paypalEmailFromLink, paypalPayUrl } from '../paypal.js';
 export {
@@ -228,6 +229,7 @@ async function load(ctx) {
 // load() runs its normal first-load fetch.
 export function invalidateFoodOrders() {
   invalidateFoodOrderCache();
+  clearPotluckCache();
 }
 
 // Called from app.js instead of invalidateFoodOrders() while this view is
@@ -241,6 +243,8 @@ export function invalidateFoodOrders() {
 // position. Refetching quietly and only ever swapping in real data keeps
 // the DOM - and its scroll position - stable across every realtime update.
 export async function refreshFoodOrders(ctx) {
+  // Mitbring-Listen share this view and its refresh signal (views/potluck.js).
+  void refreshPotluck(ctx);
   return fetchFoodOrders(ctx);
 }
 
@@ -1559,6 +1563,7 @@ export function renderFoodOrders(container, ctx) {
         </div>
         ${openHtml}
       </section>
+      ${potluckSectionHtml(myId)}
       ${
         closedOrders.length
           ? `<details class="card grouped-page-section collapsible-section" data-food-history="history" ${historyOpen ? 'open' : ''}>
@@ -1584,6 +1589,8 @@ export function renderFoodOrders(container, ctx) {
   restoreFoodOrderDrafts(container, renderState);
 
   container.querySelectorAll('[data-desc-suggest]').forEach((wrapper) => wireDescSuggest(wrapper));
+
+  wirePotluckSection(container, ctx, myId);
 
   container.querySelector('#order-new-btn').addEventListener('click', () => {
     if (!myId) return showToast('Bitte zuerst auswählen, wer du bist.', { error: true });
