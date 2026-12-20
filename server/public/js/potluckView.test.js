@@ -1,0 +1,96 @@
+// Cache reconciliation of the Mitbring-Listen section (views/potluck.js) with
+// a stubbed API and no real DOM.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  applyPotluckMutation,
+  clearPotluckCache,
+  potluckMutationGeneration,
+  potluckSectionHtml,
+  refreshPotluck,
+} from './views/potluck.js';
+import { api } from './api.js';
+
+function list(entries) {
+  return {
+    id: 'buffet',
+    title: 'Silvester-Buffet',
+    notes: null,
+    startsAt: null,
+    categories: ['Dessert'],
+    createdBy: 'alice',
+    createdByName: 'Alice',
+    entries: entries.map((description, index) => ({
+      id: `e${index}`,
+      playerId: 'p',
+      playerName: 'P',
+      category: 'Dessert',
+      description,
+      servings: null,
+      tags: [],
+    })),
+  };
+}
+
+function deferred() {
+  let resolve;
+  const promise = new Promise((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+test('a late mutation answer never hides newer entries from other people', async () => {
+  const previous = api.potluck.list;
+  const ctx = { rerender() {} };
+  try {
+    clearPotluckCache();
+    api.potluck.list = async () => ({ lists: [list(['Tiramisu', 'Muffins'])] });
+    await refreshPotluck(ctx);
+    assert.match(potluckSectionHtml('alice'), /Muffins/);
+
+    // Alice's save answer is older than the live refresh that already brought
+    // Bob's muffins; the follow-up GET restores the server state.
+    await applyPotluckMutation(ctx, potluckMutationGeneration(), { updated: list(['Tiramisu']) });
+    assert.match(potluckSectionHtml('alice'), /Muffins/);
+  } finally {
+    api.potluck.list = previous;
+  }
+});
+
+test('a GET that was already running cannot undo a newer mutation answer', async () => {
+  const previous = api.potluck.list;
+  const ctx = { rerender() {} };
+  try {
+    clearPotluckCache();
+    api.potluck.list = async () => ({ lists: [list([])] });
+    await refreshPotluck(ctx);
+
+    const stale = deferred();
+    const responses = [stale.promise, Promise.resolve({ lists: [list(['Tiramisu'])] })];
+    api.potluck.list = () => responses.shift();
+    const running = refreshPotluck(ctx);
+    const mutation = applyPotluckMutation(ctx, potluckMutationGeneration(), { updated: list(['Tiramisu']) });
+    stale.resolve({ lists: [list([])] });
+    await Promise.all([running, mutation]);
+    assert.match(potluckSectionHtml('alice'), /Tiramisu/);
+    assert.equal(responses.length, 0, 'the dropped snapshot is followed by one fresh GET');
+  } finally {
+    api.potluck.list = previous;
+  }
+});
+
+test('an answer from before an event switch leaves the new event alone', async () => {
+  const previous = api.potluck.list;
+  const ctx = { rerender() {} };
+  try {
+    clearPotluckCache();
+    const sentUnder = potluckMutationGeneration();
+    clearPotluckCache();
+    api.potluck.list = async () => ({ lists: [] });
+    await refreshPotluck(ctx);
+    await applyPotluckMutation(ctx, sentUnder, { updated: list(['Tiramisu']) });
+    assert.doesNotMatch(potluckSectionHtml('alice'), /Tiramisu/);
+  } finally {
+    api.potluck.list = previous;
+  }
+});

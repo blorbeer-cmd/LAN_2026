@@ -30,6 +30,9 @@ let loading = false;
 // Bumped by every invalidation, so a response that belongs to an older event
 // or workspace is dropped instead of overwriting the current one.
 let generation = 0;
+// Bumped whenever a mutation answer is written into the cache, so a GET that
+// was already running drops its older snapshot instead of undoing the change.
+let dataVersion = 0;
 
 // Called by invalidateFoodOrders(), which the lifecycle layer owns for the
 // whole Essen view, so the section never needs its own lifecycle entry.
@@ -47,8 +50,14 @@ let refetchPending = false;
 
 async function fetchOnce() {
   const requestGeneration = generation;
+  const requestDataVersion = dataVersion;
   const response = await api.potluck.list();
-  if (requestGeneration !== generation) return false;
+  if (requestGeneration !== generation || requestDataVersion !== dataVersion) {
+    // An older snapshot never wins; ask once more so the newest server
+    // state (including other people's changes) still arrives.
+    if (requestGeneration === generation) refetchPending = true;
+    return false;
+  }
   cache = response.lists ?? [];
   return true;
 }
@@ -97,15 +106,23 @@ export async function refreshPotluck(ctx) {
 
 // `mutationGeneration` is the cache generation seen when the request was
 // sent. An answer that arrives after an event switch is dropped: the new
-// event's own fetch is the truth there.
-function applyServerMutation(ctx, mutationGeneration, change) {
-  if (mutationGeneration !== generation) return;
-  if (!cache) {
-    void refreshPotluck(ctx);
-    return;
+// event's own fetch is the truth there. Within the same event the answer is
+// shown at once, but it may be older than what a live refresh already
+// brought (someone else added an entry meanwhile), so a quiet GET follows
+// and reconciles; GETs still running from before are discarded.
+export function applyPotluckMutation(ctx, mutationGeneration, change) {
+  if (mutationGeneration !== generation) return Promise.resolve();
+  if (cache) {
+    dataVersion += 1;
+    cache = reconcilePotluckMutation(cache, { mutationGeneration, currentGeneration: generation, ...change });
+    ctx.rerender();
   }
-  cache = reconcilePotluckMutation(cache, { mutationGeneration, currentGeneration: generation, ...change });
-  ctx.rerender();
+  return refreshPotluck(ctx);
+}
+
+// Generation the next mutation is sent under (see applyPotluckMutation).
+export function potluckMutationGeneration() {
+  return generation;
 }
 
 function canManage(list, myId) {
@@ -265,7 +282,7 @@ function openListForm(ctx, list = null) {
             const saved = list ? await api.potluck.update(list.id, payload) : await api.potluck.create(payload);
             close();
             showToast(list ? 'Liste gespeichert.' : 'Liste angelegt, alle wurden benachrichtigt.');
-            applyServerMutation(ctx, mutationGeneration, { updated: saved });
+            void applyPotluckMutation(ctx, mutationGeneration, { updated: saved });
           } catch (err) {
             submit.disabled = false;
             showToast(err.message, { error: true });
@@ -334,7 +351,7 @@ function openEntryForm(ctx, list, entry = null) {
               ? await api.potluck.updateEntry(list.id, entry.id, payload)
               : await api.potluck.addEntry(list.id, payload);
             close();
-            applyServerMutation(ctx, mutationGeneration, { updated: saved });
+            void applyPotluckMutation(ctx, mutationGeneration, { updated: saved });
           } catch (err) {
             submit.disabled = false;
             showToast(err.message, { error: true });
@@ -383,7 +400,7 @@ export function wirePotluckSection(container, ctx, myId) {
       try {
         const mutationGeneration = generation;
         const saved = await api.potluck.removeEntry(list.id, entry.id);
-        applyServerMutation(ctx, mutationGeneration, { updated: saved });
+        void applyPotluckMutation(ctx, mutationGeneration, { updated: saved });
       } catch (err) {
         showToast(err.message, { error: true });
         void refreshPotluck(ctx);
@@ -412,7 +429,7 @@ export function wirePotluckSection(container, ctx, myId) {
         const mutationGeneration = generation;
         await api.potluck.remove(list.id);
         showToast('Liste gelöscht.');
-        applyServerMutation(ctx, mutationGeneration, { removedId: list.id });
+        void applyPotluckMutation(ctx, mutationGeneration, { removedId: list.id });
       } catch (err) {
         showToast(err.message, { error: true });
         void refreshPotluck(ctx);
