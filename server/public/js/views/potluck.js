@@ -292,7 +292,7 @@ function openListForm(ctx, list = null) {
             const saved = list ? await api.potluck.update(list.id, payload) : await api.potluck.create(payload);
             close();
             showToast(list ? 'Liste gespeichert.' : 'Liste angelegt, alle wurden benachrichtigt.');
-            void applyPotluckMutation(ctx, mutationGeneration, { updated: saved });
+            void applyPotluckMutation(ctx, mutationGeneration, { updated: saved, created: !list });
           } catch (err) {
             submit.disabled = false;
             showToast(err.message, { error: true });

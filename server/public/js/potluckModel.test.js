@@ -36,7 +36,7 @@ test('reconcilePotluckMutation drops an answer from an older event and applies c
   );
   assert.equal(reconcilePotluckMutation(lists, { mutationGeneration: 1, currentGeneration: 2, removedId: 'a' }), null);
   assert.deepEqual(
-    reconcilePotluckMutation(lists, { mutationGeneration: 2, currentGeneration: 2, updated: { id: 'b', title: 'Neu' } }),
+    reconcilePotluckMutation(lists, { mutationGeneration: 2, currentGeneration: 2, updated: { id: 'b', title: 'Neu' }, created: true }),
     [{ id: 'b', title: 'Neu' }, { id: 'a', title: 'Buffet' }],
   );
   assert.deepEqual(

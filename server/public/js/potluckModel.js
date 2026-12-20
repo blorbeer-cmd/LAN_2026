@@ -65,12 +65,18 @@ export function parseCategoryLines(text) {
 // started in another event (or before the cache was dropped) must not leak
 // its list into the current one: the caller passes the cache generation it
 // saw when sending, and a mismatch leaves the cache untouched (`null`).
-export function reconcilePotluckMutation(lists, { mutationGeneration, currentGeneration, updated = null, removedId = null }) {
+export function reconcilePotluckMutation(
+  lists,
+  { mutationGeneration, currentGeneration, updated = null, removedId = null, created = false },
+) {
   if (mutationGeneration !== currentGeneration || !lists) return null;
   if (removedId) return lists.filter((list) => list.id !== removedId);
   if (!updated) return lists;
   const index = lists.findIndex((list) => list.id === updated.id);
-  if (index === -1) return [updated, ...lists];
+  // Only a list this device just created is new to the cache. An answer about
+  // an existing list that is gone meanwhile (someone deleted it and a live
+  // refresh already removed it) must not bring it back.
+  if (index === -1) return created ? [updated, ...lists] : lists;
   // The server counts every change to a list; an answer that is older than
   // what a live refresh already showed (someone else added an entry
   // meanwhile) must not take that newer state away again.

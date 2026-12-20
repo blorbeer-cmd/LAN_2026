@@ -136,3 +136,24 @@ test('a late save answer keeps a newer entry even when the follow-up GET fails',
     api.potluck.list = previous;
   }
 });
+
+test('a late save answer does not bring back a list someone deleted meanwhile', async () => {
+  const previous = api.potluck.list;
+  const ctx = { rerender() {} };
+  try {
+    clearPotluckCache();
+    // A live refresh already shows the list gone; the follow-up GET fails.
+    api.potluck.list = async () => ({ lists: [] });
+    await refreshPotluck(ctx);
+    api.potluck.list = async () => {
+      throw new Error('Netzwerkfehler');
+    };
+    await applyPotluckMutation(ctx, potluckMutationGeneration(), { updated: list(['Tiramisu']) });
+    assert.doesNotMatch(potluckSectionHtml('alice'), /Silvester-Buffet/);
+    // A list this device just created still appears at once.
+    await applyPotluckMutation(ctx, potluckMutationGeneration(), { updated: list([]), created: true });
+    assert.match(potluckSectionHtml('alice'), /Silvester-Buffet/);
+  } finally {
+    api.potluck.list = previous;
+  }
+});
