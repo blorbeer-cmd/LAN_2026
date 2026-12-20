@@ -18,7 +18,7 @@ import Database from 'better-sqlite3';
 import { EVENT_FEATURE_KEYS } from '../eventFeatureCatalog';
 
 const DB_JS_PATH = path.join(__dirname, '..', 'db.js');
-const EXPECTED_MIGRATION_VERSIONS = Array.from({ length: 140 }, (_, index) => index + 1);
+const EXPECTED_MIGRATION_VERSIONS = Array.from({ length: 141 }, (_, index) => index + 1);
 const BOOTSTRAP_ADMINS_JS_PATH = path.join(__dirname, '..', 'bootstrapAdmins.js');
 
 test('points migrations leave legacy LANs hidden and preserve background balances across replay', () => {
@@ -5455,6 +5455,35 @@ test('migration 140 adds empty server details to existing draws, rolls back a pa
   assert.deepEqual(migrated.prepare('SELECT id, teams FROM matchmaking_draws ORDER BY id').all(), before);
   assert.deepEqual(migrated.prepare('SELECT server_address, server_password FROM matchmaking_draws').all(),
     [{ server_address: null, server_password: null }]);
+  assert.deepEqual(migrated.pragma('foreign_key_check'), []);
+  migrated.close();
+  fs.rmSync(path.dirname(dbFile), { recursive: true, force: true });
+});
+
+test('migration 141 adds empty potluck tables, rolls back a partial failure and replays', () => {
+  const dbFile = makeTempDbPath('potluck-lists');
+  runMigrations(dbFile);
+  const fixture = new Database(dbFile);
+  fixture.exec(`INSERT INTO events(id,name,starts_at,group_id,status,event_type_key)
+      VALUES('potluck-event','Existing party',1,'default-group','published','general');
+    DROP TABLE potluck_entries;
+    DROP TABLE potluck_lists;
+    DELETE FROM schema_migrations WHERE version=141;
+    -- Blocks only the last index: the tables created before it must not survive.
+    CREATE TABLE idx_potluck_entries_player (id TEXT);`);
+  fixture.close();
+  assert.throws(() => runMigrations(dbFile), /already/);
+  const failed = new Database(dbFile);
+  assert.equal(failed.prepare("SELECT 1 FROM sqlite_master WHERE name='potluck_lists'").get(), undefined);
+  assert.equal(failed.prepare('SELECT 1 FROM schema_migrations WHERE version=141').get(), undefined);
+  failed.exec('DROP TABLE idx_potluck_entries_player');
+  failed.close();
+  runMigrations(dbFile);
+  runMigrations(dbFile);
+  const migrated = new Database(dbFile, { readonly: true });
+  assert.ok(migrated.prepare('SELECT 1 FROM schema_migrations WHERE version=141').get());
+  assert.deepEqual(migrated.prepare('SELECT COUNT(*) AS count FROM potluck_lists').get(), { count: 0 });
+  assert.ok(migrated.prepare('SELECT 1 FROM events WHERE id = ?').get('potluck-event'));
   assert.deepEqual(migrated.pragma('foreign_key_check'), []);
   migrated.close();
   fs.rmSync(path.dirname(dbFile), { recursive: true, force: true });

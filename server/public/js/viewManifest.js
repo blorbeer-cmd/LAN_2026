@@ -244,7 +244,7 @@ export const VIEW_MANIFEST = Object.freeze({
   }),
   foodOrders: defineView({
     label: 'Essen', iconKey: 'hamburger', eventFeature: 'food',
-    search: search('Bereich', 'Sammelbestellungen koordinieren', 'bestellung food pizza lieferdienst', 68),
+    search: search('Bereich', 'Sammelbestellungen und Mitbring-Listen', 'bestellung food pizza lieferdienst mitbringen buffet grillen salat', 68),
     navigation: Object.freeze({
       bottom: Object.freeze({
         lan: Object.freeze({ order: 3, ariaLabel: 'Essen: Sammelbestellungen koordinieren', id: 'nav-food-orders' }),

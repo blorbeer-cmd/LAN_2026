@@ -684,6 +684,23 @@ export const api = {
     finalize: (orderId) => apiFetch(`/api/food-orders/${orderId}/finalize`, { method: 'POST' }),
   },
 
+  potluck: {
+    list: () => apiFetch('/api/potluck'),
+    create: (data) => apiFetch('/api/potluck', { method: 'POST', body: JSON.stringify(data) }),
+    update: (listId, data) =>
+      apiFetch(`/api/potluck/${encodeURIComponent(listId)}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    remove: (listId) => apiFetch(`/api/potluck/${encodeURIComponent(listId)}`, { method: 'DELETE' }),
+    addEntry: (listId, data) =>
+      apiFetch(`/api/potluck/${encodeURIComponent(listId)}/entries`, { method: 'POST', body: JSON.stringify(data) }),
+    updateEntry: (listId, entryId, data) =>
+      apiFetch(`/api/potluck/${encodeURIComponent(listId)}/entries/${encodeURIComponent(entryId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+    removeEntry: (listId, entryId) =>
+      apiFetch(`/api/potluck/${encodeURIComponent(listId)}/entries/${encodeURIComponent(entryId)}`, { method: 'DELETE' }),
+  },
+
   checklist: {
     items: (playerId) => apiFetch(`/api/checklist/items?playerId=${encodeURIComponent(playerId)}`),
     addItem: (playerId, label) =>

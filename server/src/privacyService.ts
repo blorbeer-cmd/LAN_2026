@@ -456,6 +456,13 @@ export function buildPersonalDataExport(playerId: string): Record<string, unknow
          WHERE i.player_id = ? ORDER BY i.created_at`,
         playerId,
       ),
+      potluckEntries: rows(
+        `SELECT e.id, e.list_id AS listId, l.title AS listTitle, e.category, e.description,
+                e.servings, e.tags, e.created_at AS createdAt
+         FROM potluck_entries e JOIN potluck_lists l ON l.id = e.list_id
+         WHERE e.player_id = ? ORDER BY e.created_at`,
+        playerId,
+      ),
       arrivals: rows(
         `SELECT a.event_id AS eventId, e.name AS eventName, a.arrival_at AS arrivalAt,
                 a.departure_at AS departureAt, a.note, a.updated_at AS updatedAt

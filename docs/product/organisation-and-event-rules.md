@@ -35,6 +35,19 @@ Diese Datei enthält die aus dem Designkern verschobenen Regeln zu Sitzstatus, B
 - **Newsticker** — The Broadcast screen starts with ten generated headlines. It adds one new
   headline after a randomly selected interval from three to ten minutes. All screens for the same
   event share the same feed and update time.
+- **Mitbring-Listen** — Essen holds a „Mitbringen“ section below „Offene Bestellungen“ for
+  things people bring along, such as a New Year's buffet. Every participant can open a list
+  („Liste anlegen“: title, optional time and info, categories one per line, prefilled with
+  Hauptgericht, Salat & Beilage, Dessert, Snacks, Getränke and Sonstiges; at most 12 categories of
+  30 characters, no duplicates). Opening a list notifies the others with a toast. Each list is one
+  full-width card: the title, a compact gradient „Eintragen“ and, for its creator or an admin, an
+  „Aktion“ menu with „Bearbeiten“ and „Löschen“. Below the meta line (time, creator, number of
+  entries) the categories follow in the list's order, each with its entry count; an empty category
+  reads „Noch nichts“, so gaps are visible at a glance. An entry names what someone brings, the
+  category, optionally for how many people (1–99) and the hints vegetarisch, vegan, glutenfrei,
+  laktosefrei, enthält Nüsse or enthält Alkohol. Everyone changes or removes only their own entries;
+  admins may change or remove any. A category that still holds entries cannot be removed from the
+  list. The lists belong to the `food` area and are hidden with it.
 - **Food orders** — Open and historical orders use one full-width nested card per row with the
   standard hairline border and no accent rails or state badges. The card header holds the title and,
   for the creator or an admin, the next lock step as a compact neutral button (`Abschicken` for an
