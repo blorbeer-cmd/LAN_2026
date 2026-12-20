@@ -71,5 +71,17 @@ export function reconcilePotluckMutation(lists, { mutationGeneration, currentGen
   if (!updated) return lists;
   const index = lists.findIndex((list) => list.id === updated.id);
   if (index === -1) return [updated, ...lists];
+  // The server counts every change to a list; an answer that is older than
+  // what a live refresh already showed (someone else added an entry
+  // meanwhile) must not take that newer state away again.
+  if ((lists[index].revision ?? 0) > (updated.revision ?? 0)) return lists;
   return lists.map((list, position) => (position === index ? updated : list));
+}
+
+// Whether a foodOrders:changed notice becomes a toast. Order notices stay
+// silent on Essen, where the change is already visible; a new Mitbring-Liste
+// (`kind: 'potluck'`) is news there too. The author never sees their own.
+export function foodNoticeVisible(notify, { myId, currentView }) {
+  if (!notify || !myId || myId === notify.excludePlayerId) return false;
+  return currentView !== 'foodOrders' || notify.kind === 'potluck';
 }

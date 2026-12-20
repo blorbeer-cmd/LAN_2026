@@ -21,6 +21,7 @@ import { setDraftState } from './views/matchmaking.js';
 import { openInfoBoard } from './views/infoBoard.js';
 import { openPlayerDetail } from './views/playerDetail.js';
 import { clearFoodOrderTarget, prepareFoodOrderTarget, refreshFoodOrders } from './views/foodOrders.js';
+import { foodNoticeVisible } from './potluckModel.js';
 import { prepareEventTarget } from './views/events.js';
 import { syncPointsDialogVisibility, announceBettingChange } from './views/points.js';
 import { refreshPointsReports } from './pointsReports.js';
@@ -1263,7 +1264,7 @@ function wireSocket() {
       refreshFoodOrders(ctx);
     } else if (currentView === 'home') renderCurrent();
     const myId = getMyId();
-    if (payload?.notify && myId && myId !== payload.notify.excludePlayerId && currentView !== 'foodOrders') {
+    if (foodNoticeVisible(payload?.notify, { myId, currentView })) {
       showToast(payload.notify.message, {
         duration: 5000,
         onClick: () => switchView('foodOrders', { searchTarget: payload.notify.target ?? null }),

@@ -102,6 +102,21 @@ test('entries: everyone enters what they bring, with servings and diet hints', a
   assert.equal(entry.servings, 8);
   // Stored once each, in catalogue order.
   assert.deepEqual(entry.tags, ['vegetarian', 'vegan']);
+
+  // Every change counts as one revision, so a client can tell which of two
+  // answers about this list is newer.
+  const second = await request(app)
+    .post(`/api/potluck/${listId}/entries`)
+    .set(as(alice.id))
+    .send({ category: 'Salat & Beilage', description: 'Nudelsalat' });
+  assert.equal(second.body.revision, res.body.revision + 1);
+  const edited = await request(app)
+    .patch(`/api/potluck/${listId}/entries/${second.body.entries[1].id}`)
+    .set(as(alice.id))
+    .send({ servings: 6 });
+  assert.equal(edited.body.revision, second.body.revision + 1);
+  const removed = await request(app).delete(`/api/potluck/${listId}/entries/${second.body.entries[1].id}`).set(as(alice.id));
+  assert.equal(removed.body.revision, edited.body.revision + 1);
 });
 
 test('entries: only the author or an admin may change or remove an entry', async () => {

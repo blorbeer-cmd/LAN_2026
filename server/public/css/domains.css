@@ -1704,6 +1704,10 @@ input[type='number'].tournament-result-score {
   border-bottom: 1px solid var(--border);
 }
 .potluck-category-head > h3 {
+  /* A 30-character name without a space must wrap instead of pushing the
+     count out of a 320px card. */
+  min-width: 0;
+  overflow-wrap: anywhere;
   margin: 0;
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-bold);

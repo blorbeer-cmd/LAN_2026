@@ -12,9 +12,10 @@ import {
 } from './views/potluck.js';
 import { api } from './api.js';
 
-function list(entries) {
+function list(entries, revision = entries.length + 1) {
   return {
     id: 'buffet',
+    revision,
     title: 'Silvester-Buffet',
     notes: null,
     startsAt: null,
@@ -114,6 +115,23 @@ test('a failed GET still runs the round another caller asked for meanwhile', asy
     await Promise.all([leftEvent, newEvent]);
     assert.equal(calls, 2, 'the queued round still sends its own request');
     assert.match(potluckSectionHtml('alice'), /Tiramisu/);
+  } finally {
+    api.potluck.list = previous;
+  }
+});
+
+test('a late save answer keeps a newer entry even when the follow-up GET fails', async () => {
+  const previous = api.potluck.list;
+  const ctx = { rerender() {} };
+  try {
+    clearPotluckCache();
+    api.potluck.list = async () => ({ lists: [list(['Tiramisu', 'Muffins'])] });
+    await refreshPotluck(ctx);
+    api.potluck.list = async () => {
+      throw new Error('Netzwerkfehler');
+    };
+    await applyPotluckMutation(ctx, potluckMutationGeneration(), { updated: list(['Tiramisu']) });
+    assert.match(potluckSectionHtml('alice'), /Muffins/);
   } finally {
     api.potluck.list = previous;
   }
