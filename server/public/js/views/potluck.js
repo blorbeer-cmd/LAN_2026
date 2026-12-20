@@ -69,11 +69,21 @@ function fetchLists() {
   }
   inFlight = (async () => {
     let applied = false;
+    let lastError = null;
     try {
       do {
         refetchPending = false;
-        applied = (await fetchOnce()) || applied;
+        // Caught per round, not around the loop: a failed GET (for an event
+        // the reader already left) must not swallow the round another caller
+        // asked for meanwhile, or the new event would stay at "Lädt…".
+        try {
+          applied = (await fetchOnce()) || applied;
+          lastError = null;
+        } catch (err) {
+          lastError = err;
+        }
       } while (refetchPending);
+      if (lastError && !applied) throw lastError;
       return applied;
     } finally {
       inFlight = null;

@@ -94,3 +94,27 @@ test('an answer from before an event switch leaves the new event alone', async (
     api.potluck.list = previous;
   }
 });
+
+test('a failed GET still runs the round another caller asked for meanwhile', async () => {
+  const previous = api.potluck.list;
+  const ctx = { rerender() {} };
+  try {
+    clearPotluckCache();
+    const failing = deferred();
+    const responses = [failing.promise, Promise.resolve({ lists: [list(['Tiramisu'])] })];
+    let calls = 0;
+    api.potluck.list = () => {
+      calls += 1;
+      return responses.shift();
+    };
+    const leftEvent = refreshPotluck(ctx);
+    clearPotluckCache(); // the reader switches events while the GET runs
+    const newEvent = refreshPotluck(ctx);
+    failing.resolve(Promise.reject(new Error('Netzwerkfehler')));
+    await Promise.all([leftEvent, newEvent]);
+    assert.equal(calls, 2, 'the queued round still sends its own request');
+    assert.match(potluckSectionHtml('alice'), /Tiramisu/);
+  } finally {
+    api.potluck.list = previous;
+  }
+});
