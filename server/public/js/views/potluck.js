@@ -79,7 +79,9 @@ function fetchLists() {
           lastError = err;
         }
       } while (refetchPending);
-      if (lastError && !applied) throw lastError;
+      // The last round decides: an earlier success may be older than the
+      // change that asked for the last round, so its failure still counts.
+      if (lastError) throw Object.assign(lastError, { applied });
       return applied;
     } finally {
       inFlight = null;
@@ -92,7 +94,8 @@ async function load(ctx) {
   loading = true;
   try {
     if (await fetchLists()) ctx.rerender();
-  } catch {
+  } catch (err) {
+    if (err.applied) ctx.rerender();
     showLoadError(ctx);
   } finally {
     loading = false;
@@ -110,7 +113,8 @@ function showLoadError(ctx) {
 export async function refreshPotluck(ctx) {
   try {
     if (await fetchLists()) ctx.rerender();
-  } catch {
+  } catch (err) {
+    if (err.applied) ctx.rerender();
     // With cards on screen the next live update retries; a toast per
     // background refresh would only repeat a connection problem the shell
     // already shows. Without any cards the section offers "Erneut laden".
@@ -122,10 +126,22 @@ export async function refreshPotluck(ctx) {
 // its cache with the answer: the server state is the only truth, so a late
 // answer can never undo someone else's newer change or bring back a deleted
 // list. A GET still running from before the change is followed by one more.
+// Resolves false when the last round failed: the cards may then still show
+// the state from before the change.
 export async function reloadAfterPotluckChange(ctx) {
   try {
     if (await fetchLists()) ctx.rerender();
-  } catch {
+    return true;
+  } catch (err) {
+    if (err.applied) ctx.rerender();
+    return false;
+  }
+}
+
+// Saving worked, but the user must know when the cards may not show it yet,
+// or a second attempt would enter the same thing twice.
+async function reloadAndWarn(ctx) {
+  if (!(await reloadAfterPotluckChange(ctx))) {
     showToast('Die Änderung ist gespeichert, die Ansicht ließ sich aber nicht aktualisieren.', { error: true });
   }
 }
@@ -292,7 +308,7 @@ function openListForm(ctx, list = null) {
             else await api.potluck.create(payload);
             close();
             showToast(list ? 'Liste gespeichert.' : 'Liste angelegt, alle wurden benachrichtigt.');
-            void reloadAfterPotluckChange(ctx);
+            void reloadAndWarn(ctx);
           } catch (err) {
             submit.disabled = false;
             showToast(err.message, { error: true });
@@ -359,7 +375,7 @@ function openEntryForm(ctx, list, entry = null) {
             if (entry) await api.potluck.updateEntry(list.id, entry.id, payload);
             else await api.potluck.addEntry(list.id, payload);
             close();
-            void reloadAfterPotluckChange(ctx);
+            void reloadAndWarn(ctx);
           } catch (err) {
             submit.disabled = false;
             showToast(err.message, { error: true });
@@ -412,7 +428,7 @@ export function wirePotluckSection(container, ctx, myId) {
       if (!confirmed) return;
       try {
         await api.potluck.removeEntry(list.id, entry.id);
-        void reloadAfterPotluckChange(ctx);
+        void reloadAndWarn(ctx);
       } catch (err) {
         showToast(err.message, { error: true });
         void refreshPotluck(ctx);
@@ -440,7 +456,7 @@ export function wirePotluckSection(container, ctx, myId) {
       try {
         await api.potluck.remove(list.id);
         showToast('Liste gelöscht.');
-        void reloadAfterPotluckChange(ctx);
+        void reloadAndWarn(ctx);
       } catch (err) {
         showToast(err.message, { error: true });
         void refreshPotluck(ctx);

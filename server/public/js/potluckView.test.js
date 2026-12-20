@@ -104,3 +104,22 @@ test('a failed first load offers "Erneut laden" instead of an endless "Lädt…"
     assert.match(potluckSectionHtml('alice'), /Tiramisu/);
   });
 });
+
+test('a change reports a failed last reload even after an older GET succeeded', async () => {
+  await withListApi(async () => ({ lists: [list([])] }), async (ctx) => {
+    clearPotluckCache();
+    await refreshPotluck(ctx);
+
+    // A live refresh is running when Alice saves; it still answers with the
+    // old state, and the round the change queued fails.
+    const older = deferred();
+    const responses = [older.promise, Promise.reject(new Error('Netzwerkfehler'))];
+    responses[1].catch(() => {});
+    api.potluck.list = () => responses.shift();
+    const running = refreshPotluck(ctx);
+    const afterChange = reloadAfterPotluckChange(ctx);
+    older.resolve({ lists: [list([])] });
+    const [, shown] = await Promise.all([running, afterChange]);
+    assert.equal(shown, false, 'the save path learns that its change may not be visible');
+  });
+});
