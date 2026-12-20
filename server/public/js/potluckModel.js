@@ -60,3 +60,16 @@ export function parseCategoryLines(text) {
   if (categories.length > MAX_CATEGORIES) return { error: `Höchstens ${MAX_CATEGORIES} Kategorien.` };
   return { categories };
 }
+
+// Applies the answer of a create/update/delete to the cached lists. A request
+// started in another event (or before the cache was dropped) must not leak
+// its list into the current one: the caller passes the cache generation it
+// saw when sending, and a mismatch leaves the cache untouched (`null`).
+export function reconcilePotluckMutation(lists, { mutationGeneration, currentGeneration, updated = null, removedId = null }) {
+  if (mutationGeneration !== currentGeneration || !lists) return null;
+  if (removedId) return lists.filter((list) => list.id !== removedId);
+  if (!updated) return lists;
+  const index = lists.findIndex((list) => list.id === updated.id);
+  if (index === -1) return [updated, ...lists];
+  return lists.map((list, position) => (position === index ? updated : list));
+}
