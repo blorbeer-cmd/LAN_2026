@@ -22,23 +22,23 @@ import {
   POTLUCK_TAG_LABELS,
   groupPotluckEntries,
   parseCategoryLines,
-  reconcilePotluckMutation,
 } from '../potluckModel.js';
 
 let cache = null;
 let loading = false;
+// Set when no list could be loaded at all; the section then offers
+// "Erneut laden" instead of an endless "Lädt…".
+let loadError = false;
 // Bumped by every invalidation, so a response that belongs to an older event
 // or workspace is dropped instead of overwriting the current one.
 let generation = 0;
-// Bumped whenever a mutation answer is written into the cache, so a GET that
-// was already running drops its older snapshot instead of undoing the change.
-let dataVersion = 0;
 
 // Called by invalidateFoodOrders(), which the lifecycle layer owns for the
 // whole Essen view, so the section never needs its own lifecycle entry.
 export function clearPotluckCache() {
   cache = null;
   loading = false;
+  loadError = false;
   generation += 1;
 }
 
@@ -50,15 +50,11 @@ let refetchPending = false;
 
 async function fetchOnce() {
   const requestGeneration = generation;
-  const requestDataVersion = dataVersion;
   const response = await api.potluck.list();
-  if (requestGeneration !== generation || requestDataVersion !== dataVersion) {
-    // An older snapshot never wins; ask once more so the newest server
-    // state (including other people's changes) still arrives.
-    if (requestGeneration === generation) refetchPending = true;
-    return false;
-  }
+  // An answer for the event the reader already left is dropped.
+  if (requestGeneration !== generation) return false;
   cache = response.lists ?? [];
+  loadError = false;
   return true;
 }
 
@@ -96,11 +92,17 @@ async function load(ctx) {
   loading = true;
   try {
     if (await fetchLists()) ctx.rerender();
-  } catch (err) {
-    showToast(err.message, { error: true });
+  } catch {
+    showLoadError(ctx);
   } finally {
     loading = false;
   }
+}
+
+function showLoadError(ctx) {
+  if (cache !== null || loadError) return;
+  loadError = true;
+  ctx.rerender();
 }
 
 // Silent background refetch while Essen is on screen: keeps the current
@@ -109,30 +111,23 @@ export async function refreshPotluck(ctx) {
   try {
     if (await fetchLists()) ctx.rerender();
   } catch {
-    // The next live update or view change retries; a toast per background
-    // refresh would only repeat a connection problem the shell already shows.
+    // With cards on screen the next live update retries; a toast per
+    // background refresh would only repeat a connection problem the shell
+    // already shows. Without any cards the section offers "Erneut laden".
+    showLoadError(ctx);
   }
 }
 
-// `mutationGeneration` is the cache generation seen when the request was
-// sent. An answer that arrives after an event switch is dropped: the new
-// event's own fetch is the truth there. Within the same event the answer is
-// shown at once, but it may be older than what a live refresh already
-// brought (someone else added an entry meanwhile), so a quiet GET follows
-// and reconciles; GETs still running from before are discarded.
-export function applyPotluckMutation(ctx, mutationGeneration, change) {
-  if (mutationGeneration !== generation) return Promise.resolve();
-  if (cache) {
-    dataVersion += 1;
-    cache = reconcilePotluckMutation(cache, { mutationGeneration, currentGeneration: generation, ...change });
-    ctx.rerender();
+// After a change the section reloads from the server instead of patching
+// its cache with the answer: the server state is the only truth, so a late
+// answer can never undo someone else's newer change or bring back a deleted
+// list. A GET still running from before the change is followed by one more.
+export async function reloadAfterPotluckChange(ctx) {
+  try {
+    if (await fetchLists()) ctx.rerender();
+  } catch {
+    showToast('Die Änderung ist gespeichert, die Ansicht ließ sich aber nicht aktualisieren.', { error: true });
   }
-  return refreshPotluck(ctx);
-}
-
-// Generation the next mutation is sent under (see applyPotluckMutation).
-export function potluckMutationGeneration() {
-  return generation;
 }
 
 function canManage(list, myId) {
@@ -223,7 +218,12 @@ function listCardHtml(list, myId) {
 export function potluckSectionHtml(myId) {
   const body =
     cache === null
-      ? emptyStateHtml('Lädt…')
+      ? loadError
+        ? emptyStateHtml({
+            text: 'Mitbring-Listen konnten nicht geladen werden.',
+            action: { label: 'Erneut laden', id: 'potluck-retry-btn', className: 'btn btn-sm' },
+          })
+        : emptyStateHtml('Lädt…')
       : cache.length === 0
         ? emptyStateHtml('Noch keine Mitbring-Listen.')
         : `<div class="two-column-card-grid food-order-grid">${cache.map((list) => listCardHtml(list, myId)).join('')}</div>`;
@@ -288,11 +288,11 @@ function openListForm(ctx, list = null) {
           submit.disabled = true;
           try {
             const payload = { title, notes, startsAt, categories: parsed.categories };
-            const mutationGeneration = generation;
-            const saved = list ? await api.potluck.update(list.id, payload) : await api.potluck.create(payload);
+            if (list) await api.potluck.update(list.id, payload);
+            else await api.potluck.create(payload);
             close();
             showToast(list ? 'Liste gespeichert.' : 'Liste angelegt, alle wurden benachrichtigt.');
-            void applyPotluckMutation(ctx, mutationGeneration, { updated: saved, created: !list });
+            void reloadAfterPotluckChange(ctx);
           } catch (err) {
             submit.disabled = false;
             showToast(err.message, { error: true });
@@ -356,12 +356,10 @@ function openEntryForm(ctx, list, entry = null) {
           submit.disabled = true;
           try {
             const payload = { category, description, servings, tags };
-            const mutationGeneration = generation;
-            const saved = entry
-              ? await api.potluck.updateEntry(list.id, entry.id, payload)
-              : await api.potluck.addEntry(list.id, payload);
+            if (entry) await api.potluck.updateEntry(list.id, entry.id, payload);
+            else await api.potluck.addEntry(list.id, payload);
             close();
-            void applyPotluckMutation(ctx, mutationGeneration, { updated: saved });
+            void reloadAfterPotluckChange(ctx);
           } catch (err) {
             submit.disabled = false;
             showToast(err.message, { error: true });
@@ -374,7 +372,12 @@ function openEntryForm(ctx, list, entry = null) {
 }
 
 export function wirePotluckSection(container, ctx, myId) {
-  if (cache === null && !loading) void load(ctx);
+  if (cache === null && !loading && !loadError) void load(ctx);
+
+  container.querySelector('#potluck-retry-btn')?.addEventListener('click', () => {
+    loadError = false;
+    ctx.rerender();
+  });
 
   container.querySelector('#potluck-new-btn')?.addEventListener('click', () => {
     if (!myId) return showToast('Bitte zuerst auswählen, wer du bist.', { error: true });
@@ -408,9 +411,8 @@ export function wirePotluckSection(container, ctx, myId) {
       });
       if (!confirmed) return;
       try {
-        const mutationGeneration = generation;
-        const saved = await api.potluck.removeEntry(list.id, entry.id);
-        void applyPotluckMutation(ctx, mutationGeneration, { updated: saved });
+        await api.potluck.removeEntry(list.id, entry.id);
+        void reloadAfterPotluckChange(ctx);
       } catch (err) {
         showToast(err.message, { error: true });
         void refreshPotluck(ctx);
@@ -436,10 +438,9 @@ export function wirePotluckSection(container, ctx, myId) {
       });
       if (!confirmed) return;
       try {
-        const mutationGeneration = generation;
         await api.potluck.remove(list.id);
         showToast('Liste gelöscht.');
-        void applyPotluckMutation(ctx, mutationGeneration, { removedId: list.id });
+        void reloadAfterPotluckChange(ctx);
       } catch (err) {
         showToast(err.message, { error: true });
         void refreshPotluck(ctx);

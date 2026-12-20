@@ -136,15 +136,7 @@ function isValidServings(value: unknown): boolean {
   return value === null || isIntInRange(value, 1, MAX_SERVINGS);
 }
 
-// Counts one change to a list or its entries. Runs in the same transaction
-// as the change itself, so the answer's revision always matches its content.
-function bumpRevision(listId: string): void {
-  db.prepare('UPDATE potluck_lists SET revision = revision + 1, updated_at = ? WHERE id = ?').run(Date.now(), listId);
-}
-
 function serializeList(row: ListRow) {
-  const revision =
-    (db.prepare('SELECT revision FROM potluck_lists WHERE id = ?').get(row.id) as { revision: number } | undefined)?.revision ?? 1;
   const entries = (
     db
       .prepare(
@@ -168,7 +160,6 @@ function serializeList(row: ListRow) {
     createdBy: row.created_by,
     createdByName: creator?.name ?? null,
     createdAt: row.created_at,
-    revision,
     entries,
   };
 }
@@ -299,8 +290,7 @@ potluckRouter.patch('/:id', requireUser, (req, res) => {
     const missing = used.filter((category) => !nextCategories.includes(category));
     if (missing.length > 0) return { missing };
     db.prepare(
-      `UPDATE potluck_lists SET title = ?, notes = ?, starts_at = ?, categories = ?, updated_at = ?, revision = revision + 1
-       WHERE id = ?`,
+      `UPDATE potluck_lists SET title = ?, notes = ?, starts_at = ?, categories = ?, updated_at = ? WHERE id = ?`,
     ).run(
       title !== undefined ? title.trim() : list.title,
       notes !== undefined ? (notes === null ? null : notes.trim()) : list.notes,
@@ -393,7 +383,6 @@ potluckRouter.post('/:id/entries', requireUser, (req, res) => {
       now,
       now,
     );
-    bumpRevision(list.id);
     return true;
   })();
   if (!inserted) return res.status(409).json({ error: 'Diese Liste ist voll.' });
@@ -425,19 +414,16 @@ potluckRouter.patch('/:id/entries/:entryId', requireUser, (req, res) => {
   const body = (req.body ?? {}) as EntryInput;
   const validation = validateEntryInput(body, parseCategories(list.categories), true);
   if (!validation.ok) return res.status(validation.status).json({ error: validation.error });
-  db.transaction(() => {
-    db.prepare(
-      `UPDATE potluck_entries SET category = ?, description = ?, servings = ?, tags = ?, updated_at = ? WHERE id = ?`,
-    ).run(
-      typeof body.category === 'string' ? body.category : entry.category,
-      typeof body.description === 'string' ? body.description.trim() : entry.description,
-      body.servings !== undefined ? (body.servings as number | null) : entry.servings,
-      validation.tags !== undefined ? validation.tags.join(',') : entry.tags,
-      Date.now(),
-      entry.id,
-    );
-    bumpRevision(list.id);
-  })();
+  db.prepare(
+    `UPDATE potluck_entries SET category = ?, description = ?, servings = ?, tags = ?, updated_at = ? WHERE id = ?`,
+  ).run(
+    typeof body.category === 'string' ? body.category : entry.category,
+    typeof body.description === 'string' ? body.description.trim() : entry.description,
+    body.servings !== undefined ? (body.servings as number | null) : entry.servings,
+    validation.tags !== undefined ? validation.tags.join(',') : entry.tags,
+    Date.now(),
+    entry.id,
+  );
   broadcastListChange(list);
   res.json(serializeList(list));
 });
@@ -448,10 +434,7 @@ potluckRouter.delete('/:id/entries/:entryId', requireUser, (req, res) => {
   if (!list) return;
   const entry = loadOwnEntry(req, res, list);
   if (!entry) return;
-  db.transaction(() => {
-    db.prepare('DELETE FROM potluck_entries WHERE id = ?').run(entry.id);
-    bumpRevision(list.id);
-  })();
+  db.prepare('DELETE FROM potluck_entries WHERE id = ?').run(entry.id);
   broadcastListChange(list);
   res.json(serializeList(list));
 });

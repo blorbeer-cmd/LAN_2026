@@ -6186,8 +6186,6 @@ registerMigration({ version: 141, name: 'add potluck lists for things people bri
   // them; an entry keeps its category label. The creator may leave the
   // instance without taking everybody's entries along, so the list keeps
   // living with an unknown creator; an entry belongs to its author alone.
-  // `revision` grows with every change to the list or one of its entries, so
-  // a client can tell which of two answers about the same list is newer.
   db.exec(`CREATE TABLE IF NOT EXISTS potluck_lists (
       id          TEXT PRIMARY KEY,
       event_id    TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
@@ -6197,8 +6195,7 @@ registerMigration({ version: 141, name: 'add potluck lists for things people bri
       categories  TEXT NOT NULL,
       created_by  TEXT REFERENCES players(id) ON DELETE SET NULL,
       created_at  INTEGER NOT NULL,
-      updated_at  INTEGER NOT NULL,
-      revision    INTEGER NOT NULL DEFAULT 1
+      updated_at  INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_potluck_lists_event ON potluck_lists(event_id, created_at);
     CREATE TABLE IF NOT EXISTS potluck_entries (
