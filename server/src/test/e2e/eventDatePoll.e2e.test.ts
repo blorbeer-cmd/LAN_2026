@@ -312,6 +312,19 @@ test('confirmed participants use clear poll modes, finish a round and keep resul
   await memberPage.goto(sharedLink);
   await memberPage.locator(`[data-poll-card="${sharedPollId}"].search-target-highlight`).waitFor();
   assert.equal(new URL(memberPage.url()).hash, `#eventPolls/${sharedPollId}`);
+  // Live data re-renders the polls right after a link opened (here: the
+  // app's own re-render signal); the reader must still see which card the
+  // link pointed to. Marking the old node proves the card was redrawn.
+  await memberPage.locator(`[data-poll-card="${sharedPollId}"]`).evaluate((card) => {
+    (card as HTMLElement).dataset.e2eStaleCard = '1';
+  });
+  await memberPage.evaluate(() => window.dispatchEvent(new Event('respawn:rerender')));
+  await memberPage.locator(`[data-poll-card="${sharedPollId}"]:not([data-e2e-stale-card])`).waitFor();
+  assert.equal(
+    await memberPage.locator(`[data-poll-card="${sharedPollId}"].search-target-highlight`).count(),
+    1,
+    'the shared card keeps its highlight across a live re-render',
+  );
 
   await ownerPage.reload();
   await ownerPage.waitForSelector('#app:not([hidden])');

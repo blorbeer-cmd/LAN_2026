@@ -66,6 +66,11 @@ let lastSubstantiveView = 'home';
 let appReady = false;
 const viewContainer = document.getElementById('view-container');
 let pendingSearchTarget = null;
+// The target a search or deep link already highlighted on this view. Live
+// data can re-render the view right after the first pass (a shared poll link
+// opens before the event's polls have refreshed); without this the new DOM
+// would silently drop the frame the reader was sent to look for.
+let highlightedSearchTarget = null;
 let pendingViewHeadingFocus = false;
 let renderRevision = 0;
 const resolvedLazyRenderers = new Map();
@@ -675,6 +680,7 @@ function finishRenderedViewFocus(renderState) {
   // before restoring focus so a refresh cannot lose the just-focused trigger.
   areaTours.sync();
   restoreViewRenderState(viewContainer, renderState);
+  reapplySearchTargetHighlight();
   if (!focusPendingSearchTarget()) focusPendingViewHeading();
 }
 
@@ -685,6 +691,32 @@ function finishRenderedViewFocus(renderState) {
 function focusPendingSearchTarget() {
   if (!pendingSearchTarget || pendingSearchTarget.view !== currentView) return false;
   const { type, id } = pendingSearchTarget.target;
+  const element = findSearchTargetElement(type, id);
+  if (!element) return false;
+  let enclosingDetails = element.closest('details');
+  while (enclosingDetails) {
+    enclosingDetails.open = true;
+    enclosingDetails = enclosingDetails.parentElement?.closest('details') ?? null;
+  }
+  element.classList.add('search-target-highlight');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  element.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' });
+  const focused = element.matches('button, a, input, [tabindex]');
+  if (focused) element.focus({ preventScroll: true });
+  highlightedSearchTarget = { view: currentView, type, id };
+  pendingSearchTarget = null;
+  return focused;
+}
+
+// Later re-renders of the same view keep the frame, but neither scroll nor
+// move focus again: the reader may already have moved on within the view.
+function reapplySearchTargetHighlight() {
+  if (!highlightedSearchTarget || highlightedSearchTarget.view !== currentView) return;
+  findSearchTargetElement(highlightedSearchTarget.type, highlightedSearchTarget.id)
+    ?.classList.add('search-target-highlight');
+}
+
+function findSearchTargetElement(type, id) {
   // No `player`/`info` entry: both open as a dialog instead of navigating to a
   // view that would then have to highlight a row (see initGlobalSearch below).
   const candidates = {
@@ -701,20 +733,7 @@ function focusPendingSearchTarget() {
     'tournament-team': [...viewContainer.querySelectorAll('[data-own-tournament-team]')]
       .filter((el) => el.dataset.ownTournamentTeam === id),
   }[type] ?? [];
-  const element = candidates[0];
-  if (!element) return false;
-  let enclosingDetails = element.closest('details');
-  while (enclosingDetails) {
-    enclosingDetails.open = true;
-    enclosingDetails = enclosingDetails.parentElement?.closest('details') ?? null;
-  }
-  element.classList.add('search-target-highlight');
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  element.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' });
-  const focused = element.matches('button, a, input, [tabindex]');
-  if (focused) element.focus({ preventScroll: true });
-  pendingSearchTarget = null;
-  return focused;
+  return candidates[0] ?? null;
 }
 
 function viewRequiresAdminRole(view) {
@@ -796,6 +815,7 @@ function switchView(
   if (view !== 'foodOrders') clearFoodOrderTarget();
   if (view !== 'tournaments') clearTournamentTeamTarget();
   pendingSearchTarget = searchTarget ? { view, target: searchTarget } : null;
+  if (changed || searchTarget) highlightedSearchTarget = null;
   if (view === 'foodOrders' && searchTarget?.type === 'order') prepareFoodOrderTarget(searchTarget.id);
   if (view === 'events' && searchTarget?.type === 'event') prepareEventTarget(searchTarget.id);
   currentView = view;
