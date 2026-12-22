@@ -6,6 +6,7 @@ import { escapeHtml as e, formatDateTime } from './format.js';
 import { openModal } from './modal.js';
 import { emptyStateHtml } from './emptyState.js';
 import { showToast } from './toast.js';
+import { startButtonProgress } from './buttonProgress.js';
 
 const dialogs = new Map();
 const labels = { open: 'Offen', corrected: 'Korrigiert', dismissed: 'In Ordnung' };
@@ -50,13 +51,12 @@ function openPointsReport(eventId, targetType, targetId) {
   dialog.el.querySelector('form').addEventListener('submit', async (event) => {
     event.preventDefault();
     if (key !== scope()) return dialog.close();
-    const button = event.target.querySelector('[type="submit"]'); button.disabled = true;
+    const progress = startButtonProgress(event.target.querySelector('[type="submit"]'));
     try {
       await request(eventId, '', json({ targetType, targetId, reason: new FormData(event.target).get('reason') }));
       if (key !== scope()) return;
       dialog.close(); showToast('Punktefehler gemeldet.'); openPointsReports(eventId);
-    } catch (error) { if (key === scope()) showToast(error.message, { error: true }); }
-    finally { button.disabled = false; }
+    } catch (error) { progress.fail(); if (key === scope()) showToast(error.message, { error: true }); }
   });
 }
 function reportHtml(report, inbox) {
@@ -114,11 +114,10 @@ function openResolution(eventId, reportId, status, reload) {
   dialog.el.querySelector('form').addEventListener('submit', async (event) => {
     event.preventDefault();
     if (key !== scope()) return dialog.close();
-    const button = event.target.querySelector('[type="submit"]'); button.disabled = true;
+    const progress = startButtonProgress(event.target.querySelector('[type="submit"]'), { pending: 'Speichert' });
     try { await request(eventId, `/${encodeURIComponent(reportId)}/resolve`, json({ status, resolution: new FormData(event.target).get('resolution') }));
       if (key !== scope()) return;
       dialog.close(); void reload();
-    } catch (error) { if (key === scope()) showToast(error.message, { error: true }); }
-    finally { button.disabled = false; }
+    } catch (error) { progress.fail(); if (key === scope()) showToast(error.message, { error: true }); }
   });
 }

@@ -7,6 +7,7 @@
 // without a detour through the profile. See server/CLAUDE.md games reorg.
 
 import { api } from '../api.js';
+import { startButtonProgress } from '../buttonProgress.js';
 import { state } from '../state.js';
 import { icon } from '../icons.js';
 import { escapeHtml } from '../format.js';
@@ -363,6 +364,7 @@ function openSuggestForm(ctx) {
           e.preventDefault();
           const name = el.querySelector('#suggest-title').value.trim();
           if (!name) return;
+          const progress = startButtonProgress(e.currentTarget.querySelector('[type="submit"]'), { pending: 'Speichert' });
           try {
             await api.games.create({
               name,
@@ -380,6 +382,7 @@ function openSuggestForm(ctx) {
             await ctx.refresh();
             showToast('Vorschlag eingetragen.');
           } catch (err) {
+            progress.fail();
             showToast(err.message, { error: true });
           }
         });
@@ -514,13 +517,14 @@ function openGameDetail(gameId, ctx) {
             chip.setAttribute('aria-pressed', String(active));
           });
         });
-        el.querySelector('#edit-save').addEventListener('click', async () => {
+        el.querySelector('#edit-save').addEventListener('click', async (event) => {
           const name = el.querySelector('#edit-name').value.trim();
           const platform = el.querySelector('#edit-platform').value.trim();
           const platformUrl = el.querySelector('#edit-platform-url').value.trim();
           const trailerUrl = el.querySelector('#edit-trailer').value.trim();
           const info = el.querySelector('#edit-info').value.trim();
           const considerSeatNeighborsDefault = el.querySelector('#edit-consider-seat-neighbors').checked;
+          const progress = startButtonProgress(event.currentTarget, { pending: 'Speichert' });
           try {
             await api.games.update(gameId, {
               name,
@@ -535,6 +539,7 @@ function openGameDetail(gameId, ctx) {
             await ctx.refresh();
             showToast('Gespeichert.');
           } catch (err) {
+            progress.fail();
             showToast(err.message, { error: true });
           }
         });

@@ -7,6 +7,7 @@ let pointsContext = null;
 // draw, not just whoever clicked the button.
 
 import { api } from '../api.js';
+import { startButtonProgress } from '../buttonProgress.js';
 import { icon } from '../icons.js';
 import { domainIcon } from '../domainIcons.js';
 import { confirmDialog, openModal } from '../modal.js';
@@ -530,8 +531,7 @@ function openDrawServerDialog(draw, ctx) {
   });
   el.querySelector('[data-draw-server-form]').addEventListener('submit', async (event) => {
     event.preventDefault();
-    const submit = event.currentTarget.querySelector('[type="submit"]');
-    submit.disabled = true;
+    const progress = startButtonProgress(event.currentTarget.querySelector('[type="submit"]'), { pending: 'Speichert' });
     try {
       const updated = await api.matchmaking.updateDrawServer(draw.id, {
         serverAddress: address.value.trim() || null,
@@ -542,7 +542,7 @@ function openDrawServerDialog(draw, ctx) {
       ctx.rerender();
       showToast(updated.serverAddress || updated.serverPassword ? 'Server gespeichert.' : 'Server entfernt.');
     } catch (err) {
-      submit.disabled = false;
+      progress.fail();
       showToast(err.message, { error: true });
     }
   });
@@ -609,8 +609,7 @@ function openDrawAddPlayerDialog(draw, ctx) {
       return;
     }
     const teamValue = el.querySelector('#draw-add-player-team').value;
-    const submit = event.currentTarget.querySelector('[type="submit"]');
-    submit.disabled = true;
+    const progress = startButtonProgress(event.currentTarget.querySelector('[type="submit"]'), { pending: 'Speichert' });
     try {
       applyUpdatedDraw(await api.matchmaking.addDrawPlayer(draw.id, teamValue === ''
         ? { playerId: player.id }
@@ -623,7 +622,7 @@ function openDrawAddPlayerDialog(draw, ctx) {
         await reloadAfterLineupConflict(draw.id, close, ctx, err.message);
         return;
       }
-      submit.disabled = false;
+      progress.fail();
       showToast(err.message, { error: true });
     }
   });
@@ -763,6 +762,7 @@ function openDrawTournamentDialog(draw, ctx) {
     bodyEl.querySelector('#draw-tournament-form').addEventListener('submit', async (event) => {
       event.preventDefault();
       read();
+      const progress = startButtonProgress(event.currentTarget.querySelector('[type="submit"]'), { pending: 'Speichert' });
       try {
         const created = await api.tournaments.create({
           gameId: draw.gameId,
@@ -792,6 +792,7 @@ function openDrawTournamentDialog(draw, ctx) {
           await reloadAfterLineupConflict(draw.id, close, ctx, err.message);
           return;
         }
+        progress.fail();
         showToast(err.message, { error: true });
       }
     });
@@ -1104,15 +1105,14 @@ function wireDrawCards(container, ctx) {
             onMount(el) {
               el.querySelector('form').addEventListener('submit', async (event) => {
                 event.preventDefault();
-                const button = event.currentTarget.querySelector('button');
                 const allowBetting = new FormData(event.currentTarget).has('bettingAllowed');
-                button.disabled = true;
+                const progress = startButtonProgress(event.currentTarget.querySelector('button'), { pending: 'Speichert' });
                 try {
                   const rematchDraw = await create(allowBetting);
                   close();
                   if (!allowBetting) openDrawResultDialog(rematchDraw, ctx);
                 }
-                catch (error) { button.disabled = false; showToast(error.message, { error: true }); }
+                catch (error) { progress.fail(); showToast(error.message, { error: true }); }
               });
             },
           });

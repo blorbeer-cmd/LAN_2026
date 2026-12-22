@@ -15,6 +15,7 @@
 
 import { actionMenuHtml, wireActionMenus } from '../actionMenu.js';
 import { api, apiFetch } from '../api.js';
+import { startButtonProgress } from '../buttonProgress.js';
 import { openModal, confirmDialog } from '../modal.js';
 import { state } from '../state.js';
 import { icon } from '../icons.js';
@@ -311,12 +312,12 @@ function openExcuseDialog(event, { onDecline = null, onDeclined = null } = {}) {
           `Teilnahme an „${event.name}“ absagen? Alle Teilnehmenden sehen deine Ausrede: „${text}“`,
           { title: 'Teilnahme absagen', confirmText: 'Absagen', danger: true },
         ))) return;
-        declineBtn.disabled = true;
+        const progress = startButtonProgress(declineBtn);
         if (await onDecline(text)) {
           close();
           onDeclined?.();
         }
-        else declineBtn.disabled = false;
+        else progress.fail();
       });
       draw();
       nextBtn.focus();
@@ -1471,6 +1472,7 @@ function openEventForm(ctx, existing, { eventType: preselectedEventType } = {}) 
             description: description || null,
           };
 
+          const progress = startButtonProgress(modalEl.querySelector('#event-form-submit'), { pending: 'Speichert' });
           try {
             if (isEdit) {
               await api.events.update(existing.id, payload);
@@ -1486,6 +1488,7 @@ function openEventForm(ctx, existing, { eventType: preselectedEventType } = {}) 
               showToast(isGroup ? 'Gruppe angelegt. Jetzt Mitglieder einladen.' : 'Event angelegt. Jetzt Teilnehmende einladen.');
             }
           } catch (err) {
+            progress.fail();
             showToast(err.message, { error: true });
           }
         });

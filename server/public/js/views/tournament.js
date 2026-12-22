@@ -7,6 +7,7 @@ import { competitionBettingHtml, competitionBettingSummaryHtml, wireCompetitionB
 // creates the tournament, so this view no longer forms teams itself.
 
 import { api } from '../api.js';
+import { startButtonProgress } from '../buttonProgress.js';
 import { confirmDialog, openModal } from '../modal.js';
 import { escapeHtml } from '../format.js';
 import { showToast } from '../toast.js';
@@ -310,6 +311,7 @@ function openRenameTeamDialog(t, team, ctx) {
       return;
     }
     saving = true;
+    const progress = startButtonProgress(el.querySelector('[type="submit"]'), { pending: 'Speichert' });
     try {
       detailCache = await api.tournaments.renameTeam(t.id, team.id, name);
       ownTeamFocusFor = null;
@@ -317,6 +319,7 @@ function openRenameTeamDialog(t, team, ctx) {
       ctx.rerender();
       showToast('Teamname gespeichert.');
     } catch (err) {
+      progress.fail();
       showToast(err.message, { error: true });
       input.focus();
     } finally {

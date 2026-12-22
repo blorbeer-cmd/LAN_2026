@@ -1012,7 +1012,7 @@ function wirePollActions(container, event, polls, ctx) {
     const poll = findPoll(polls, button.dataset.savePoll);
     if (!poll || !responseDraftIsValid(poll)) return showToast('Bitte die Umfrage vollständig beantworten.', { error: true });
     const viewportAnchor = pollViewportAnchor(container, button.closest('[data-poll-group]')?.dataset.pollGroup);
-    button.disabled = true;
+    const progress = startButtonProgress(button, { pending: 'Speichert' });
     const draft = responseDraftFor(poll);
     try {
       const responses = poll.options.filter((option) => option.active).flatMap((option) =>
@@ -1021,13 +1021,15 @@ function wirePollActions(container, event, polls, ctx) {
           : [{ optionId: option.id, response: draft[option.id] }]
       );
       const updatedPoll = await api.eventPolls.submitMyResponses(event.id, poll.id, responses);
+      // Render at once: the scroll position below is restored against the new card.
+      progress.reset();
       await replaceCachedPoll(event.id, updatedPoll, ctx, { resetResponses: true });
       if (viewportAnchor) {
         schedulePollViewportAnchorRestore(container, [viewportAnchor], pollScrollContainer(container).scrollTop);
       }
       showToast('Antwort gespeichert.');
     } catch (error) {
-      button.disabled = false;
+      progress.fail();
       showToast(error.message, { error: true });
     }
   }));

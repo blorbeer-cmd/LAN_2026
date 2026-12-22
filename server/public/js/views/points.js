@@ -1,4 +1,5 @@
 import { apiFetch } from '../api.js';
+import { startButtonProgress } from '../buttonProgress.js';
 import { state } from '../state.js';
 import { getMyId } from '../whoami.js';
 import { isGroupAdmin } from '../groupContext.js';
@@ -144,15 +145,19 @@ function refreshPoints(ctx) {
 function json(method, body) {
   return { method, body: JSON.stringify(body) };
 }
-async function perform(button, action, done) {
+// `pending` is the waiting text of a save button; other actions are only locked.
+async function perform(button, action, done, { pending } = {}) {
+  const progress = pending ? startButtonProgress(button, { pending }) : null;
   button.disabled = true;
   try {
     await action();
+    progress?.done();
     done?.();
   } catch (error) {
+    progress?.fail();
     showToast(error.message, { error: true });
   } finally {
-    button.disabled = false;
+    if (!progress) button.disabled = false;
   }
 }
 function numberField(name, label, value, min, max, disabled = false) {
@@ -468,6 +473,7 @@ function openTip(initialRound, ctx, { data: initialData, rounds: initialRounds }
       if (busy || key !== scopeKey()) return;
       busy = true;
       dialog.el.querySelectorAll('.modal-body input, .modal-body select, .modal-body button').forEach((el) => { el.disabled = true; });
+      if (method === 'PUT') startButtonProgress(dialog.el.querySelector('form [type="submit"]'), { pending: 'Speichert' });
       try {
         await pointsRequest(`/rounds/${encodeURIComponent(roundId)}/tip`, method === 'DELETE' ? { method } : json(method, values), eventId);
         if (key !== scopeKey() || !dialog.el.isConnected || !state.activeEvent?.pointsEnabled) {
@@ -528,6 +534,7 @@ function reasonDialog(title, action, ctx) {
               close();
               refreshPoints(ctx);
             },
+            { pending: 'Speichert' },
           );
         });
       },
@@ -815,7 +822,7 @@ function openAdminCategoryEntry(entry, data, ctx) {
             if (error.status === 409) { dialog.close(); refreshPoints(ctx); }
             throw error;
           }
-        }, () => { dialog.close(); refreshPoints(ctx); });
+        }, () => { dialog.close(); refreshPoints(ctx); }, { pending: 'Speichert' });
       });
     },
   });
@@ -901,6 +908,7 @@ export function renderPointsAdmin(container, ctx) {
       form.querySelector('[type="submit"]'),
       () => pointsRequest('/settings', json('PUT', body)),
       () => refreshPoints(ctx),
+      { pending: 'Speichert' },
     );
   });
   container.querySelector('[data-points-close]')?.addEventListener('click', async (event) => {

@@ -9,6 +9,7 @@
 // the same foodOrders:changed refresh event.
 
 import { api } from '../api.js';
+import { startButtonProgress } from '../buttonProgress.js';
 import { escapeHtml, avatarHtml, formatDateTime } from '../format.js';
 import { openModal, confirmDialog } from '../modal.js';
 import { showToast } from '../toast.js';
@@ -300,8 +301,7 @@ function openListForm(ctx, list = null) {
           const notes = el.querySelector('#potluck-notes').value.trim() || null;
           const parsed = parseCategoryLines(el.querySelector('#potluck-categories').value);
           if (parsed.error) return showToast(parsed.error, { error: true });
-          const submit = event.submitter ?? el.querySelector('button[type="submit"]');
-          submit.disabled = true;
+          const progress = startButtonProgress(event.submitter ?? el.querySelector('button[type="submit"]'), { pending: 'Speichert' });
           try {
             const payload = { title, notes, startsAt, categories: parsed.categories };
             if (list) await api.potluck.update(list.id, payload);
@@ -310,7 +310,7 @@ function openListForm(ctx, list = null) {
             showToast(list ? 'Liste gespeichert.' : 'Liste angelegt, alle wurden benachrichtigt.');
             void reloadAndWarn(ctx);
           } catch (err) {
-            submit.disabled = false;
+            progress.fail();
             showToast(err.message, { error: true });
           }
         });
@@ -368,8 +368,7 @@ function openEntryForm(ctx, list, entry = null) {
             return showToast('Personen bitte als Zahl von 1 bis 99 angeben.', { error: true });
           }
           const tags = [...el.querySelectorAll('[data-potluck-tag]:checked')].map((input) => input.dataset.potluckTag);
-          const submit = event.submitter ?? el.querySelector('button[type="submit"]');
-          submit.disabled = true;
+          const progress = startButtonProgress(event.submitter ?? el.querySelector('button[type="submit"]'), { pending: 'Speichert' });
           try {
             const payload = { category, description, servings, tags };
             if (entry) await api.potluck.updateEntry(list.id, entry.id, payload);
@@ -377,7 +376,7 @@ function openEntryForm(ctx, list, entry = null) {
             close();
             void reloadAndWarn(ctx);
           } catch (err) {
-            submit.disabled = false;
+            progress.fail();
             showToast(err.message, { error: true });
             void refreshPotluck(ctx);
           }

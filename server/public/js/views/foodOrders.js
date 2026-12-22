@@ -1398,6 +1398,7 @@ function openNewOrderForm(ctx, myId) {
             return showToast('Trinkgeld muss zwischen 0 und 100 Prozent liegen.', { error: true });
           }
           const tipPercent = tipRaw ? Number(tipRaw) : undefined;
+          const progress = startButtonProgress(e.currentTarget.querySelector('[type="submit"]'), { pending: 'Speichert' });
           try {
             const mutationWorkspaceVersion = foodOrderWorkspaceVersion;
             const createdOrder = await api.foodOrders.create(myId, title, { sendAt, notes, link, paypalLink, tipPercent });
@@ -1405,6 +1406,7 @@ function openNewOrderForm(ctx, myId) {
             showToast('Bestellung geöffnet, alle wurden benachrichtigt.');
             reconcileLocalOrderMutation(createdOrder, ctx, mutationWorkspaceVersion);
           } catch (err) {
+            progress.fail();
             showToast(err.message, { error: true });
             refreshFoodOrdersAfterMutationError(ctx);
           }
@@ -1491,6 +1493,7 @@ function openDetailsForm(ctx, order) {
             return showToast('Trinkgeld muss zwischen 0 und 100 Prozent liegen.', { error: true });
           }
           const tipPercent = tipRaw ? Number(tipRaw) : null;
+          const progress = startButtonProgress(e.currentTarget.querySelector('[type="submit"]'), { pending: 'Speichert' });
           try {
             const mutationWorkspaceVersion = foodOrderWorkspaceVersion;
             const updatedOrder = await api.foodOrders.updateDetails(order.id, { sendAt, notes, link, paypalLink, tipPercent });
@@ -1498,6 +1501,7 @@ function openDetailsForm(ctx, order) {
             showToast('Gespeichert.');
             reconcileLocalOrderMutation(updatedOrder, ctx, mutationWorkspaceVersion);
           } catch (err) {
+            progress.fail();
             showToast(err.message, { error: true });
             refreshFoodOrdersAfterMutationError(ctx);
           }
@@ -1624,10 +1628,12 @@ export function renderFoodOrders(container, ctx) {
       // dropdown will reconcile and render from its own response. Do not let
       // the older deferred background render replace the form mid-request.
       deferredFoodOrderRender.clear(container);
-      submitBtn.disabled = true;
+      const progress = startButtonProgress(submitBtn, { pending: 'Speichert' });
       try {
         const mutationWorkspaceVersion = foodOrderWorkspaceVersion;
         const updatedOrder = await api.foodOrders.addItem(orderId, { playerId: myId, description, quantity, priceCents: priceCents ?? undefined });
+        // The new position is the confirmation; do not hold its render back.
+        progress.reset();
         descInput.value = '';
         quantityInput.value = '';
         priceInput.value = '';
@@ -1638,7 +1644,7 @@ export function renderFoodOrders(container, ctx) {
         expandedGroups.set(orderId, set);
         reconcileLocalOrderMutation(updatedOrder, ctx, mutationWorkspaceVersion);
       } catch (err) {
-        submitBtn.disabled = false;
+        progress.fail();
         showToast(err.message, { error: true });
         refreshFoodOrdersAfterMutationError(ctx);
       }

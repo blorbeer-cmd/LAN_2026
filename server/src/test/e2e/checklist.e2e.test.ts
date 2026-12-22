@@ -312,8 +312,25 @@ test('the Packliste draft and its focus survive a realtime re-render of the area
   );
 
   // Submitting still works afterwards, so the surviving node is the live one.
-  await page.click('[data-add-item-form] button[type="submit"]');
+  // While the server has not answered, the button says so and a second submit
+  // must not add the entry twice.
+  let requests = 0;
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route('**/api/checklist/items', async (route) => {
+    if (route.request().method() === 'POST') {
+      requests += 1;
+      await answered;
+    }
+    await route.continue();
+  });
+  await draft.press('Enter');
+  await page.waitForSelector('[data-add-item-form] button[data-progress="pending"]:disabled');
+  await draft.press('Enter');
+  answer();
   await page.waitForSelector('.checklist-item-list:has-text("Ersatzmaus")');
+  assert.equal(requests, 1);
+  await page.unroute('**/api/checklist/items');
 
   // After a successful add the field clears itself (and keeps focus) so the
   // next entry can be typed straight away - the draft-preservation snapshot

@@ -8,6 +8,7 @@
 // wherever they are without losing the view they were working in.
 
 import { api } from '../api.js';
+import { startButtonProgress } from '../buttonProgress.js';
 import { escapeHtml, formatDateTime, linkifyHtml } from '../format.js';
 import { openModal, confirmDialog } from '../modal.js';
 import { showToast } from '../toast.js';
@@ -92,6 +93,7 @@ function openEntryForm(existing) {
           const title = el.querySelector('#info-title').value.trim();
           const content = el.querySelector('#info-content').value.trim();
           if (!title || !content) return;
+          const progress = startButtonProgress(e.currentTarget.querySelector('[type="submit"]'), { pending: 'Speichert' });
           try {
             if (isEdit) await api.info.update(existing.id, { title, content });
             else await api.info.create({ title, content });
@@ -100,6 +102,7 @@ function openEntryForm(existing) {
             showToast(isEdit ? 'Gespeichert.' : 'Eintrag angelegt.');
             load();
           } catch (err) {
+            progress.fail();
             showToast(err.message, { error: true });
           }
         });

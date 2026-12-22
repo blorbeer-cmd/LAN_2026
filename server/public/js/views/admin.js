@@ -2,6 +2,7 @@
 // players, account lifecycle and agent diagnostics.
 
 import { api } from '../api.js';
+import { startButtonProgress } from '../buttonProgress.js';
 import { confirmDialog, openModal } from '../modal.js';
 import { state } from '../state.js';
 import { eventHasFeature } from '../eventFeatures.js';
@@ -327,15 +328,14 @@ function openRegisterInviteDialog(ctx) {
   });
   el.querySelector('#admin-register-invite-form').addEventListener('submit', async (event) => {
     event.preventDefault();
-    const button = event.currentTarget.querySelector('button[type="submit"]');
-    button.disabled = true;
+    const progress = startButtonProgress(event.currentTarget.querySelector('button[type="submit"]'), { pending: 'Speichert' });
     try {
       const eventId = el.querySelector('#admin-register-event').value;
       const expiresInMs = Number(el.querySelector('#admin-register-expires').value);
       const created = await createLoginInvite('register', null, ctx, { expiresInMs, ...(eventId ? { eventId } : {}) });
       if (created) close();
     } finally {
-      button.disabled = false;
+      progress.reset();
     }
   });
 }

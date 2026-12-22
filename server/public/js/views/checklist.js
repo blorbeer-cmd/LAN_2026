@@ -7,6 +7,7 @@
 // immediate - no confirmation step beyond the optional comment.
 
 import { api } from '../api.js';
+import { startButtonProgress } from '../buttonProgress.js';
 import { escapeHtml, formatDate, formatDateTime } from '../format.js';
 import { openModal, confirmDialog } from '../modal.js';
 import { showToast } from '../toast.js';
@@ -584,6 +585,7 @@ function openClaimForm(ctx, myId, taskId) {
         el.querySelector('#checklist-claim-form').addEventListener('submit', async (e) => {
           e.preventDefault();
           const comment = el.querySelector('#claim-comment').value.trim() || undefined;
+          const progress = startButtonProgress(e.currentTarget.querySelector('[type="submit"]'), { pending: 'Speichert' });
           try {
             const updated = await api.checklist.claim(taskId, myId, comment);
             reconcileTasks(updated);
@@ -591,6 +593,7 @@ function openClaimForm(ctx, myId, taskId) {
             showToast('Übernommen.');
             ctx.rerender();
           } catch (err) {
+            progress.fail();
             showToast(err.message, { error: true });
           }
         });
@@ -687,6 +690,7 @@ async function openCreateTodoForm(ctx, myId, existing = null) {
       const trimmedTitle = title.trim();
       if (!trimmedTitle) return;
       const trimmedDescription = description.trim() || undefined;
+      const progress = startButtonProgress(e.currentTarget.querySelector('[type="submit"]'), { pending: 'Speichert' });
       if (existing) {
         try {
           const updated = await api.checklist.updateTask(existing.id, myId, {
@@ -700,6 +704,7 @@ async function openCreateTodoForm(ctx, myId, existing = null) {
           showToast('Gespeichert.');
           ctx.rerender();
         } catch (err) {
+          progress.fail();
           showToast(err.message, { error: true });
         }
         return;
@@ -713,6 +718,7 @@ async function openCreateTodoForm(ctx, myId, existing = null) {
         showToast('To-Do erstellt.');
         ctx.rerender();
       } catch (err) {
+        progress.fail();
         showToast(err.message, { error: true });
       }
     });
@@ -896,8 +902,11 @@ export function renderChecklist(container, ctx, activeTab = 'todos') {
     const input = e.currentTarget.querySelector('[data-item-label]');
     const label = input.value.trim();
     if (!label) return;
+    const progress = startButtonProgress(e.currentTarget.querySelector('[type="submit"]'), { pending: 'Speichert' });
     try {
       await api.checklist.addItem(myId, label);
+      // The new entry is the confirmation; do not hold its render back.
+      progress.reset();
       // Clear the field for the next entry. Re-query it live instead of reusing
       // `input`: the checklist:changed echo can re-render the form while the add
       // request is in flight, leaving `input` detached. Clearing the live field
@@ -914,6 +923,7 @@ export function renderChecklist(container, ctx, activeTab = 'todos') {
       // current list meanwhile instead of flashing "Lädt…" (see loadItems).
       loadItems(ctx, myId, { silent: true });
     } catch (err) {
+      progress.fail();
       showToast(err.message, { error: true });
     }
   });
