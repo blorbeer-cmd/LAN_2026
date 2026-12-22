@@ -78,8 +78,10 @@ export function startButtonProgress(button, { pending = 'Sendet', done = 'Gespei
 // A view re-render replaces the button. While one inside `container` waits or
 // confirms, the newest render is postponed briefly instead of cutting the
 // feedback off; any further input releases it (releaseRenderHold). Returns true when `render` was postponed.
-export function deferRenderForProgress(container, render) {
-  if (!hold || performance.now() >= hold.until || !container.contains(hold.button)) {
+// An `immediate` render (navigation) is never postponed and drops a queued one,
+// which would otherwise rebuild the next view and lose fresh input there.
+export function deferRenderForProgress(container, render, { immediate = false } = {}) {
+  if (immediate || !hold || performance.now() >= hold.until || !container.contains(hold.button)) {
     clearTimeout(queueTimer);
     queueTimer = null;
     queuedRender = null;

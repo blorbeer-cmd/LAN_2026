@@ -636,7 +636,7 @@ function renderCurrent({ preserveState = true } = {}) {
     return;
   }
   // Navigation (preserveState: false) always renders at once.
-  if (preserveState && deferRenderForProgress(viewContainer, () => renderCurrent())) return;
+  if (deferRenderForProgress(viewContainer, () => renderCurrent(), { immediate: !preserveState })) return;
   const revision = ++renderRevision;
   const view = currentView;
   const entry = VIEW_REGISTRY[view];
