@@ -2,6 +2,7 @@
 // through the shared in-app, kiosk and Web Push delivery pipeline.
 
 import { api } from '../api.js';
+import { startButtonProgress } from '../buttonProgress.js';
 import { escapeHtml, formatDateTime, linkifyHtml } from '../format.js';
 import { showToast } from '../toast.js';
 import { getMyId } from '../whoami.js';
@@ -262,9 +263,10 @@ export function renderBroadcast(container, ctx) {
     }
     const submitBtn = container.querySelector('#broadcast-form button[type="submit"]');
     if (submitBtn.disabled) return;
-    submitBtn.disabled = true;
+    const progress = startButtonProgress(submitBtn, { done: 'Gesendet' });
     try {
       await api.broadcasts.send(myId, message, endsAt);
+      progress.done();
       window.dispatchEvent(new CustomEvent('respawn:notifications-refresh'));
       const currentInput = container.querySelector('#broadcast-message');
       const currentEndsAtInput = container.querySelector('#broadcast-ends-at');
@@ -274,7 +276,7 @@ export function renderBroadcast(container, ctx) {
       showToast('Durchsage gesendet.');
       ctx.rerender();
     } catch (err) {
-      submitBtn.disabled = false;
+      progress.fail();
       showToast(err.message, { error: true });
     }
   });

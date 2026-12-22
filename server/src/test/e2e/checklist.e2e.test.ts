@@ -269,7 +269,22 @@ test('the Packliste draft and its focus survive a realtime re-render of the area
   // refresh.
   await switchAccount(alice);
   await openChecklist();
-  await page.click('[data-section-tab="checklistPacking"]');
+  // A second change during the running glide still starts on the tab row.
+  const fastGlide = await page.evaluate(() => {
+    const tab = (view: string) => document.querySelector<HTMLElement>(`[data-section-tab="${view}"]`)!;
+    for (const view of ['eventPolls', 'arrivals', 'checklistPacking']) tab(view).click();
+    const row = document.querySelector<HTMLElement>('.section-tabs')!;
+    return {
+      gliding: row.classList.contains('is-gliding'),
+      start: row.style.getPropertyValue('--glide-y'),
+      expected: `${tab('arrivals').offsetTop - tab('checklistPacking').offsetTop}px`,
+    };
+  });
+  assert.equal(fastGlide.gliding, true);
+  assert.equal(fastGlide.start, fastGlide.expected);
+  // The highlight glides over from the previous tab and leaves no trace of
+  // the temporary layers behind.
+  await page.waitForSelector('.section-tabs.is-continued:not(.is-gliding) [data-section-tab="checklistPacking"][aria-current="page"]');
   const draft = page.locator('[data-add-item-form] [data-item-label]');
   await draft.waitFor();
   await draft.click();

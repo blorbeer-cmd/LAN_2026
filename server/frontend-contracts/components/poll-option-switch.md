@@ -22,7 +22,7 @@ Aufrufer dürfen die Zeile innerhalb einer Optionskarte platzieren. Die Schalter
 
 ## 6. Komponenteneigene Invarianten
 
-Die Spur ist 44 × 24 px aus `--space-*`-Tokens; der Knauf ist 16 px groß. Der Schalter steht direkt rechts neben „Option N“. Bei aktiven Optionen steht daneben kein Text; im ausgeschalteten Zustand erscheint „Deaktiviert“ und der Optionsname ist durchgestrichen. Beide Markierungen folgen dem Schalter sofort. Neue Optionen starten eingeschaltet, gespeicherte Optionen spiegeln ihren aktiven Zustand. Mindestens eine Option bleibt aktiv.
+Die Spur ist 44 × 24 px aus `--space-*`-Tokens; der Knauf ist 16 px groß. Der Schalter steht direkt rechts neben „Option N“. Bei aktiven Optionen steht daneben kein Text; im ausgeschalteten Zustand erscheint „Deaktiviert“ und der Optionsname ist durchgestrichen. Beide Markierungen folgen dem Schalter sofort. Neue Optionen starten eingeschaltet, gespeicherte Optionen spiegeln ihren aktiven Zustand. Mindestens eine Option bleibt aktiv. Der Knauf gleitet mit `--motion-glide` und verformt sich dabei kurz (`.is-switched`), aber nur nach einer Bedienung, nie beim Öffnen des Formulars.
 
 ## 7. Erreichbare Zustände
 
@@ -43,3 +43,4 @@ Der native Checkbox-Input erhält `role='switch'` und einen eindeutigen deutsche
 ## 11. Permanente Varianten und befristete Ausnahmen
 
 - `registry:poll-option-switch`: einzige permanente Schaltervariante für Umfrageoptionen; keine befristete Ausnahme.
+- `registry:poll-option-switch-motion`: Marker `.is-switched` nach einer Bedienung; er steuert nur die Bewegung des Knaufs.

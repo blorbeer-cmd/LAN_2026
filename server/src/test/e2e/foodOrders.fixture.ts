@@ -358,8 +358,32 @@ flowTest('Essensbestellung: direkte Zahlung pro Personenblock und Lebenszyklus',
   await page.fill('[data-item-price]', '2,50');
   await page.click('[data-add-item-form] button[type="submit"]');
   await page.waitForSelector('.food-order-item:has-text("Vergessene Cola")');
-  await page.click('[data-close-order]');
-  await page.click('[data-confirm]');
+  // The button itself reports a failed, a running and a finished request, and
+  // the live refresh of the same change does not cut the confirmation off.
+  const sendButton = page.locator('[data-close-order]');
+  let answerClose = (): void => undefined;
+  const closeAnswered = new Promise<void>((resolve) => { answerClose = resolve; });
+  let closeAttempts = 0;
+  const closeRoute = '**/api/food-orders/*/close';
+  await page.route(closeRoute, async (route) => {
+    closeAttempts += 1;
+    if (closeAttempts === 1) return route.fulfill({ status: 500, json: { error: 'Testfehler' } });
+    await closeAnswered;
+    return route.continue();
+  });
+  try {
+    await sendButton.click();
+    await page.click('[data-confirm]');
+    await page.waitForSelector('[data-close-order][data-progress="fail"]:not(:disabled):has-text("Nochmal")');
+    await sendButton.click();
+    await page.click('[data-confirm]');
+    await page.waitForSelector('[data-close-order][data-progress="pending"][aria-busy="true"]:disabled:has-text("Sendet")');
+    answerClose();
+    await page.waitForSelector('[data-close-order][data-progress="done"]:has-text("Fertig")');
+  } finally {
+    answerClose();
+    await page.unroute(closeRoute);
+  }
   await page.waitForSelector('[data-closed-order] .food-order-meta:has-text("Abgeschickt")');
   await page.click('[data-finalize-order]');
   await page.click('[data-confirm]');

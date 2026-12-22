@@ -1,5 +1,6 @@
 import { actionMenuHtml, wireActionMenus } from '../actionMenu.js';
 import { api } from '../api.js';
+import { startButtonProgress } from '../buttonProgress.js';
 import { copyText } from '../clipboard.js';
 import { state } from '../state.js';
 import { escapeHtml } from '../format.js';
@@ -641,6 +642,11 @@ function renumberOptionRows(modal) {
   });
 }
 
+// The knob is only squashed after a real switch, never when a form opens.
+function animateOptionSwitch(event) {
+  if (event.target.matches('[data-poll-option-active]')) event.target.classList.add('is-switched');
+}
+
 function toggleOptionExtra(eventClick) {
   const toggle = eventClick.target.closest('[data-toggle-option-extra]');
   if (!toggle) return false;
@@ -744,6 +750,7 @@ function openPollForm(event, ctx, previousRound = null) {
       const markDirty = () => { dirty = true; };
       modal.querySelector('#event-poll-form').addEventListener('input', markDirty);
       modal.querySelector('#event-poll-form').addEventListener('change', markDirty);
+      modal.querySelector('#event-poll-form').addEventListener('change', animateOptionSwitch);
       wireResponseModeField(modal, 'poll-mode', POLL_MODE_OPTIONS, {
         onChange: (mode) => {
           dirty = true;
@@ -779,7 +786,7 @@ function openPollForm(event, ctx, previousRound = null) {
         const rawMax = modal.querySelector('#poll-max').value;
         const maxSelections = responseMode === 'multiple_choice' && rawMax ? Number(rawMax) : null;
         if (maxSelections !== null && (!Number.isInteger(maxSelections) || maxSelections < 1 || maxSelections > labels.length)) return showToast(`Die Stimmenzahl muss zwischen 1 und ${labels.length} liegen.`, { error: true });
-        submitButton.disabled = true;
+        const progress = startButtonProgress(submitButton, { pending: 'Startet' });
         try {
           const createdPoll = await api.eventPolls.create(event.id, {
             topic: 'custom', ...(previousRound ? { previousPollId: previousRound.id } : {}), title,
@@ -799,7 +806,7 @@ function openPollForm(event, ctx, previousRound = null) {
           close();
           showToast(previousRound ? 'Neue Umfragerunde gestartet.' : 'Umfrage gestartet.');
         } catch (error) {
-          submitButton.disabled = false;
+          progress.fail();
           showToast(error.message, { error: true });
         }
       });
@@ -840,6 +847,7 @@ function openEditPollForm(event, poll, ctx) {
       const markDirty = () => { dirty = true; };
       modal.querySelector('#event-poll-edit-form').addEventListener('input', markDirty);
       modal.querySelector('#event-poll-edit-form').addEventListener('change', markDirty);
+      modal.querySelector('#event-poll-edit-form').addEventListener('change', animateOptionSwitch);
       modal.querySelector('#poll-add-option').addEventListener('click', () => {
         dirty = true;
         const index = modal.querySelectorAll('[data-poll-option-row]').length;
@@ -868,7 +876,7 @@ function openEditPollForm(event, poll, ctx) {
           if (!confirmed) return;
         }
         const responseDueOn = readIsoDate(modal, 'poll-edit-due');
-        submitEvent.submitter.disabled = true;
+        const progress = startButtonProgress(submitEvent.submitter, { pending: 'Speichert' });
         try {
           const updatedPoll = await api.eventPolls.update(event.id, poll.id, {
             title,
@@ -891,7 +899,7 @@ function openEditPollForm(event, poll, ctx) {
             ? 'Umfrage gespeichert. Personen mit geänderter Antwort wurden informiert.'
             : 'Umfrage gespeichert.');
         } catch (error) {
-          submitEvent.submitter.disabled = false;
+          progress.fail();
           showToast(error.message, { error: true });
         }
       });
@@ -914,7 +922,7 @@ function openReopenForm(event, poll, ctx) {
       modal.querySelector('#reopen-poll-form').addEventListener('submit', async (eventSubmit) => {
         eventSubmit.preventDefault();
         const responseDueOn = readIsoDate(modal, 'reopen-poll-due');
-        eventSubmit.submitter.disabled = true;
+        const progress = startButtonProgress(eventSubmit.submitter, { pending: 'Öffnet' });
         try {
           const updatedPoll = await api.eventPolls.reopen(event.id, poll.id, responseDueOn);
           await replaceCachedPoll(event.id, updatedPoll, ctx);
@@ -922,7 +930,7 @@ function openReopenForm(event, poll, ctx) {
           close();
           showToast('Umfrage wieder geöffnet.');
         } catch (error) {
-          eventSubmit.submitter.disabled = false;
+          progress.fail();
           showToast(error.message, { error: true });
         }
       });

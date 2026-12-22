@@ -46,6 +46,8 @@ import {
   desktopNavItemsForEvent,
   desktopNavTargetForView,
 } from './bottomNav.js';
+import { deferRenderForProgress, releaseRenderHold } from './buttonProgress.js';
+import { syncNavPill } from './navPill.js';
 import { invalidateEventScopedViews, invalidateViewCaches, invalidateViewsAfterReconnect } from './viewLifecycle.js';
 import { viewDefinition } from './viewManifest.js';
 import { appHash, localRouteKey, parseAppHash } from './appRoute.js';
@@ -228,6 +230,7 @@ function syncBottomNavigationActiveState() {
     if (active) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });
+  syncNavPill(document.querySelector('.bottom-nav-inner'));
   renderNavBadges();
 }
 
@@ -632,6 +635,8 @@ function renderCurrent({ preserveState = true } = {}) {
     showToast('Dieser Bereich ist für das aktive Event nicht aktiviert.');
     return;
   }
+  // Navigation (preserveState: false) always renders at once.
+  if (deferRenderForProgress(viewContainer, () => renderCurrent(), { immediate: !preserveState })) return;
   const revision = ++renderRevision;
   const view = currentView;
   const entry = VIEW_REGISTRY[view];
@@ -976,6 +981,8 @@ function wireNav() {
     }
   });
   window.addEventListener('respawn:rerender', () => renderCurrent());
+  document.addEventListener('pointerdown', releaseRenderHold, true);
+  document.addEventListener('keydown', releaseRenderHold, true);
   window.addEventListener('respawn:group-changed', () => ctx.refresh());
 
   // Back/forward: jump to whichever view is recorded on the popped entry

@@ -1804,6 +1804,17 @@ flowTest('Mein Profil: rename with a uniqueness conflict, then succeed; Meine St
   assert.equal(conflict.status(), 409, `duplicate rename returned: ${await conflict.text()}`);
   assert.equal(await page.inputValue('#profile-name'), 'E2E Bob');
 
+  // A live re-render while the color picker is open, and another one before
+  // saving, must not lose the chosen color.
+  const rerender = () => page.evaluate(() => { window.dispatchEvent(new CustomEvent('respawn:rerender')); });
+  await page.click('#profile-color-trigger');
+  await page.fill('.profile-color-picker-value', '#34C0FF');
+  await rerender();
+  await page.click('[data-profile-color-apply]');
+  await page.waitForSelector('.profile-color-picker-modal', { state: 'detached' });
+  await rerender();
+  assert.equal(await page.inputValue('#profile-color'), '#34c0ff');
+
   // A genuinely free name should save fine.
   await page.fill('#profile-name', 'E2E Alice Pro');
   const renameResponse = page.waitForResponse(
@@ -1811,6 +1822,7 @@ flowTest('Mein Profil: rename with a uniqueness conflict, then succeed; Meine St
   );
   await page.click('#profile-save');
   const renamed = await renameResponse;
+  assert.equal(renamed.request().postDataJSON().color, '#34c0ff');
   assert.ok(renamed.ok(), `profile rename failed (${renamed.status()}): ${await renamed.text()}`);
   await page.waitForSelector('.toast:has-text("Gespeichert")');
   await page.waitForFunction(() => {

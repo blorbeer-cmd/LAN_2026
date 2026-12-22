@@ -3,6 +3,7 @@
 // it was sent from is captured automatically rather than asked for, so
 // admins see what prompted it without the sender having to say so.
 
+import { startButtonProgress } from './buttonProgress.js';
 import { api } from './api.js';
 import { openModal } from './modal.js';
 import { showToast } from './toast.js';
@@ -73,12 +74,15 @@ export function openFeedbackModal(view) {
         el.querySelector('#feedback-form').addEventListener('submit', async (e) => {
           e.preventDefault();
           const message = el.querySelector('#feedback-message').value.trim();
-          if (!message) return;
+          const submit = el.querySelector('#feedback-form [type="submit"]');
+          if (!message || submit.disabled) return;
+          const progress = startButtonProgress(submit);
           try {
             await api.feedback.create({ message, view, device: deviceBucket(), sentiment: selectedSentiment ?? undefined });
             showToast('Danke für dein Feedback!');
             close();
           } catch (error) {
+            progress.fail();
             showToast(error.message, { error: true });
           }
         });

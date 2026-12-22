@@ -249,6 +249,20 @@ Die bloße Zustandsänderung eines normalen Buttons erzeugt keinen mehrzeiligen 
 Die Bezeichnung „Toggle“ registriert keine eigene Geometrie. Ein Button mit `aria-pressed` folgt
 seiner tatsächlichen Klassenvariante.
 
+### Rückmeldung am Button
+
+`startButtonProgress(button, { pending, done })` aus `public/js/buttonProgress.js` zeigt den Verlauf
+einer Serveranfrage im auslösenden Button: Ring mit Text, danach Haken mit Text oder „Nochmal“.
+
+- Der Button ist gesperrt, solange er wartet oder bestätigt; nach einem Fehler sofort wieder aktiv.
+- Der Ring erscheint erst nach 150 ms, damit schnelle Antworten nicht flackern.
+- Die Höhe bleibt gleich, die ursprüngliche Breite wird nie unterschritten. Kurze Texte wählen,
+  damit der Button nicht wächst.
+- Ein Live-Re-Render der Ansicht wartet kurz, bis die Rückmeldung sichtbar war. Navigation,
+  Zeiger- und Tastatureingaben heben das auf; eine hängende Anfrage hält ihn höchstens 1 s auf.
+- Das angesagte Ergebnis bleibt der Toast. Schließt der Erfolg den Dialog, entfällt der Haken.
+- `registry:button-progress` besitzt nur den Inhalt im Button, nicht dessen Maße.
+
 ### Text, Enge und Reflow
 
 - Standardbuttons und Menüeinträge DÜRFEN umbrechen und dadurch wachsen.
@@ -423,6 +437,7 @@ ihre Registrierung ist keine Erlaubnis für neue Innengeometrie.
 | `rating-scale-hint` | Auf einem Vote-Stimmzettel trägt die Ziffer des eigenen Bocks einen schwachen gestrichelten Umriss als Orientierung, ohne eigene Geometrie; Auswahl und Fokus ersetzen ihn. |
 | `poll-note-field`, `poll-flag-checkbox` | Die einzeilige Umfragebeschreibung wächst bis vier Controlhöhen; die 20-px-Checkbox ist Teil der beschrifteten Umfrageeinstellung. |
 | `search-field` | Natives Feld reserviert die Breite der integrierten Dropdownaktion. |
+| `section-tab-gliding`, `section-tab-glide-layer` | Während die Markierung zwischen Bereichs-Tabs gleitet, liegen die Tabflächen kurz als Ebenen unter der Beschriftung; die Tabmaße ändern sich nicht. |
 | `profile-preview` | Nichtinteraktive Vorschau folgt der benachbarten Controlzeile. |
 | `arrival-sort-mobile`, `interactive-chip` | Bestehende Formular-/Sortierkontexte behalten Platzierung und kurze eigene Labels bei 32 px. |
 | `team-move-picker` | Der transparente Team-Picker füllt seinen Iconplatz. |
@@ -434,6 +449,8 @@ ihre Registrierung ist keine Erlaubnis für neue Innengeometrie.
 | `music-cover` | Unverändertes nichtinteraktives 76-px-Cover. |
 | `kiosk-match-row` | Permanente 44-px-Ziele der eigenständigen TV-Geräteklasse. |
 | `kiosk-live-dot` | Nichtinteraktiver 8-px-Seitenpunkt der Live-Status-Rotation. |
+
+`registry:section-tab-gliding` und `registry:section-tab-glide-layer` gelten nur während der Bewegung.
 
 Die Glyphenvarianten `registry:event-card-detail-glyph`, `registry:desktop-navigation-glyph`,
 `registry:list-row-glyph`, `registry:navigation-glyph`, `registry:badge-glyph`,

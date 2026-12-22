@@ -165,6 +165,11 @@ duplicates were consolidated; deliberately distinct ones stay distinct.
 | Token | Value | Use |
 |---|---|---|
 | `--motion-fast` | `0.15s ease` | Short state transitions such as a tile changing shape |
+| `--motion-glide` | `0.42s linear(…)` | Markers and knobs that travel to a new position (bottom navigation, area tabs, switch) |
+| `--motion-pop` | `0.24s cubic-bezier(0.2, 0.9, 0.3, 1)` | Surfaces growing out of the control that opened them |
+
+Motion follows a user action. A live re-render never replays it, and closing a surface stays
+immediate.
 
 All animations and transitions still require the global `prefers-reduced-motion`
 override described below. The token only standardizes timing; it does not make
@@ -553,6 +558,8 @@ space pattern rather than content-dependent card heights.
   buttons, status badges, chips, empty states or toasts. The Respawn logo and the mascot
   illustration (`img/mascot.svg`, Home's no-players empty state) are the intentional brand
   exceptions; user-authored content such as game names may contain emoji.
+- Exception to the next rule: while a button waits for the server or confirms, `buttonProgress.js`
+  may show a progress ring or a check next to the state text.
 - Colorful buttons (`.btn-primary`, `.btn-danger`, `.btn-ready`) carry text only — no leading
   icon; the color treatment already marks them as the significant action.
 - Decorative icons are hidden from assistive technology. Icon-only controls require

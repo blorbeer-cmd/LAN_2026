@@ -71,6 +71,25 @@ export function navGroupForView(view, event) {
   return sectionKey ?? view;
 }
 
+// Layout position inside the tab row; null while the row is not displayed.
+function tabBox(tab) {
+  return tab?.offsetWidth ? { left: tab.offsetLeft, top: tab.offsetTop, width: tab.offsetWidth } : null;
+}
+
+// Each tab is its own route, so the whole row is rebuilt on a tab change. The
+// highlight still glides: the new active tab starts its marker where the old
+// one was. `is-continued` keeps the row itself out of the view's fade-in.
+function glideActiveTab(nav, from) {
+  const tab = nav?.querySelector('[aria-current]');
+  const to = tabBox(tab);
+  if (!to) return;
+  nav.style.setProperty('--glide-x', `${from.left - to.left}px`);
+  nav.style.setProperty('--glide-y', `${from.top - to.top}px`);
+  nav.style.setProperty('--glide-width', `${from.width}px`);
+  nav.classList.add('is-continued', 'is-gliding');
+  nav.addEventListener('animationend', () => nav.classList.remove('is-gliding'), { once: true });
+}
+
 // Renders an area's title and tab row into `container` and returns the element
 // the active tab's own renderer should draw into. Sub-views keep rendering
 // exactly as before — they just no longer own the page heading.
@@ -124,11 +143,14 @@ export function renderSectionShell(container, view, { event } = {}) {
     : standalone
       ? `<h1 class="view-title">${title}</h1>`
       : `<div class="section-page-header"><h1 class="view-title">${title}</h1>${tabNavigation}</div>`;
+  const previousTab = container.dataset.sectionTabs === visibleTabSignature
+    ? tabBox(container.querySelector('.section-tabs [aria-current]')) : null;
   container.innerHTML = `
     ${heading}
     <div class="section-view"></div>
   `;
   container.dataset.sectionView = view;
   container.dataset.sectionTabs = visibleTabSignature;
+  if (previousTab) glideActiveTab(container.querySelector('.section-tabs'), previousTab);
   return container.querySelector(':scope > .section-view');
 }

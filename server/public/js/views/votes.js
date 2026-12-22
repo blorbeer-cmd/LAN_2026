@@ -23,6 +23,7 @@
 // ballot can be changed until the round ends.
 
 import { api } from '../api.js';
+import { startButtonProgress } from '../buttonProgress.js';
 import { icon } from '../icons.js';
 import { state, catalogGames, eventPlayers, setPreference } from '../state.js';
 import { prepareDrawFromVote, setDraftState } from './matchmaking.js';
@@ -1154,7 +1155,7 @@ export function renderVotes(container, ctx) {
       const key = mineKey(round, playerId);
       const adoptBox = container.querySelector(`[data-vote-adopt-bock="${round.round}"]`);
       const adopted = round.mode === 'points' && adoptBox?.checked ? bockDifferences(round) : [];
-      submitBtn.disabled = true;
+      const progress = startButtonProgress(submitBtn, { pending: 'Speichert' });
       try {
         // Every vote mutation route returns the same fresh payload it
         // broadcasts as 'votes:changed' (see routes/votes.ts) — patching
@@ -1175,11 +1176,12 @@ export function renderVotes(container, ctx) {
         // Same reasoning as state.votes above: the own Bock is patched from
         // what was sent instead of waiting for 'preferences:changed'.
         for (const { gameId, rating } of adopted) setPreference(playerId, gameId, rating);
+        progress.done();
         ctx.rerender();
         if (round.mode !== 'points') showToast('Deine Stimme wurde gespeichert.');
         else showToast(adopted.length > 0 ? 'Deine Bewertung und dein Bock wurden gespeichert.' : 'Deine Bewertung wurde gespeichert.');
       } catch (err) {
-        submitBtn.disabled = false;
+        progress.fail();
         showToast(err.message, { error: true });
       }
     });
