@@ -267,8 +267,8 @@ function hsvToHex(hue, saturation) {
     .join('')}`;
 }
 
-function openProfileColorPicker(colorInput, colorTrigger) {
-  let selectedColor = normalizedProfileColor(colorInput.value);
+function openProfileColorPicker(initialColor, onApply) {
+  let selectedColor = normalizedProfileColor(initialColor);
   openModal(
     'Profilfarbe wählen',
     `<div class="profile-color-picker">
@@ -360,9 +360,7 @@ function openProfileColorPicker(colorInput, colorTrigger) {
         });
         backdrop.querySelector('[data-profile-color-cancel]').addEventListener('click', close);
         applyButton.addEventListener('click', () => {
-          colorInput.value = selectedColor;
-          colorTrigger.style.setProperty('--profile-color', selectedColor);
-          colorTrigger.setAttribute('aria-label', `Profilfarbe wählen, aktuell ${selectedColor}`);
+          onApply(selectedColor);
           close();
         });
         updateSelection(selectedColor);
@@ -639,6 +637,11 @@ export function renderProfile(container, ctx) {
       : '',
   ].filter(Boolean);
 
+  // A chosen but unsaved color lives in the form like typed text and has to
+  // survive a live re-render. Leaving the view drops it with the form.
+  const colorDraft = container.querySelector(`#profile-color[data-draft="${CSS.escape(myId)}"]`)?.value;
+  const color = colorDraft ?? me.color;
+
   container.innerHTML = `
     <div class="more-subpage-header">
       <div class="more-subpage-title-row">
@@ -657,8 +660,8 @@ export function renderProfile(container, ctx) {
                   ${avatarHtml(me, 48)}
                 </label>
                 <input type="file" id="profile-avatar-input" accept="image/*" hidden />
-                <button type="button" id="profile-color-trigger" class="profile-color-trigger" style="--profile-color:${escapeHtml(me.color)};" aria-label="Profilfarbe wählen, aktuell ${escapeHtml(me.color)}" title="Profilfarbe wählen"></button>
-                <input type="hidden" id="profile-color" value="${escapeHtml(me.color)}" />
+                <button type="button" id="profile-color-trigger" class="profile-color-trigger" style="--profile-color:${escapeHtml(color)};" aria-label="Profilfarbe wählen, aktuell ${escapeHtml(color)}" title="Profilfarbe wählen"></button>
+                <input type="hidden" id="profile-color" value="${escapeHtml(color)}"${colorDraft ? ` data-draft="${escapeHtml(myId)}"` : ''} />
               </div>
               <div class="profile-text-field">
                 <label for="profile-name" class="field-label is-required">Gamertag</label>
@@ -814,9 +817,18 @@ export function renderProfile(container, ctx) {
     }
   });
 
-  const profileColorInput = container.querySelector('#profile-color');
-  const profileColorTrigger = container.querySelector('#profile-color-trigger');
-  profileColorTrigger.addEventListener('click', () => openProfileColorPicker(profileColorInput, profileColorTrigger));
+  container.querySelector('#profile-color-trigger').addEventListener('click', () => {
+    openProfileColorPicker(container.querySelector('#profile-color').value, (selectedColor) => {
+      // The view may have been rendered again while the picker was open.
+      const input = container.querySelector('#profile-color');
+      const trigger = container.querySelector('#profile-color-trigger');
+      if (!input || !trigger) return;
+      input.value = selectedColor;
+      input.dataset.draft = myId;
+      trigger.style.setProperty('--profile-color', selectedColor);
+      trigger.setAttribute('aria-label', `Profilfarbe wählen, aktuell ${selectedColor}`);
+    });
+  });
 
   container.querySelector('#profile-rotate-key')?.addEventListener('click', async () => {
     if (!(await confirmDialog('Agent-Key wirklich erneuern? Der aktuell installierte Agent muss danach neu eingerichtet werden.', {
@@ -865,6 +877,9 @@ export function renderProfile(container, ctx) {
     const progress = startButtonProgress(saveButton, { pending: 'Speichert' });
     try {
       await api.players.update(myId, { name, realName: realName || null, color });
+      // Saved: the server's value counts again, unless another color was chosen meanwhile.
+      const colorInput = container.querySelector('#profile-color');
+      if (colorInput?.value === color) delete colorInput.dataset.draft;
       progress.done();
       await ctx.refresh();
       showToast('Gespeichert.');
