@@ -4095,6 +4095,8 @@ button.draft-pool-player {
    treatment. It sits directly under the area title, outside any card, which is
    what keeps it distinguishable from the in-card control rows further down. */
 .section-tabs {
+  /* Tab positions are always measured against the row (sectionNav.js). */
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
@@ -4108,7 +4110,6 @@ button.draft-pool-player {
    its label: tab surfaces, then the marker, then the text. sectionNav.js sets
    the start position and removes the class at the end. */
 .section-tabs.is-gliding {
-  position: relative;
   isolation: isolate;
 }
 .section-tabs.is-gliding .section-tab {
