@@ -270,6 +270,9 @@ test('the Packliste draft and its focus survive a realtime re-render of the area
   await switchAccount(alice);
   await openChecklist();
   await page.click('[data-section-tab="checklistPacking"]');
+  // The highlight glides over from the previous tab and leaves no trace of
+  // the temporary layers behind.
+  await page.waitForSelector('.section-tabs.is-continued:not(.is-gliding) [data-section-tab="checklistPacking"][aria-current="page"]');
   const draft = page.locator('[data-add-item-form] [data-item-label]');
   await draft.waitFor();
   await draft.click();

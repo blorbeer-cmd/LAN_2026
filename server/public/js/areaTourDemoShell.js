@@ -2,6 +2,7 @@ import { icon } from './icons.js';
 import { domainIcon } from './domainIcons.js';
 import { escapeHtml } from './format.js';
 import { bottomNavItemsForEvent, desktopNavItemsForEvent, desktopNavTargetForView } from './bottomNav.js';
+import { syncNavPill } from './navPill.js';
 import { eventSelectOptions } from './eventStatus.js';
 import { searchSelectHtml, wireSearchSelect } from './searchSelect.js';
 
@@ -32,6 +33,7 @@ export async function mountTourDemoShell(demo) {
   for (const button of document.querySelectorAll('.nav-btn, .desktop-nav-btn')) {
     button.classList.toggle('active', button.dataset.view === navigationView);
   }
+  syncNavPill(bottom);
   if (demo.view === 'home') {
     const [search, info, notifications] = await Promise.all([
       import('./searchPalette.js'), import('./views/infoBoard.js'), import('./notificationBanner.js'),

@@ -78,6 +78,9 @@ Eine dauerhaft geöffnete, verschachtelte oder mehrspaltige Variante existiert n
   einzeilig 31–33 px.
 - Menüeinträge MÜSSEN mindestens 44 px hoch und breit sein, nach links ausrichten und bei echtem
   Textüberlauf ohne Clipping umbrechen.
+- Beim Öffnen durch den Nutzer wächst das Panel aus seinem Trigger heraus (`--motion-pop`), nach
+  oben, wenn es darüber liegt. Ein Live-Re-Render zeigt ein offenes Menü ohne Bewegung; das
+  Schließen bleibt sofort.
 - Pro verdrahtetem View darf höchstens ein Menü offen sein. Öffnen eines Menüs schließt alle
   Geschwister und entfernt deren angehobenen Kartenstatus.
 - Ein Außen-Pointer schließt offene Menüs ohne Fokusverschiebung.

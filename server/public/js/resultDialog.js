@@ -1,5 +1,6 @@
 // Shared result entry for Match draws, tournament fixtures and Admin's free match.
 // Callers own their distinct API payloads; this module owns only the form.
+import { startButtonProgress } from './buttonProgress.js';
 import { escapeHtml } from './format.js';
 import { parseResultScores, resultScoreInputValue } from './resultScores.js';
 import { showToast } from './toast.js';
@@ -100,12 +101,12 @@ export function wireResultForm(root, { teams, mode = 'winner', allowDraw = true,
       if (!selected) return showToast('Bitte ein Siegerteam oder Unentschieden auswählen.', { error: true });
       result = { mode: currentMode, scores: teams.map(() => null), ranks: teams.map(() => null), winnerIndex: Number(selected.value) === -1 ? null : Number(selected.value) };
     }
-    saveButton.disabled = true;
+    const progress = startButtonProgress(saveButton, { pending: 'Speichert' });
     try {
-      if (await onSave(result) === false) saveButton.disabled = false;
+      if (await onSave(result) === false) progress.reset();
     } catch (error) {
       showToast(error.message, { error: true });
-      saveButton.disabled = false;
+      progress.fail();
     }
   });
   return { setMode };

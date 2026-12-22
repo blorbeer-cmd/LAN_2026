@@ -14,6 +14,7 @@
 // pays it through the order's PayPal link and confirms the whole group.
 
 import { api } from '../api.js';
+import { startButtonProgress } from '../buttonProgress.js';
 import { state } from '../state.js';
 import { escapeHtml, avatarHtml, formatDateTime } from '../format.js';
 import { openModal, confirmDialog } from '../modal.js';
@@ -1266,15 +1267,18 @@ function renderConsolidatedListBody(order) {
 }
 
 function wireConsolidatedListActions(el, order) {
-  el.querySelector('[data-close-order-from-list]')?.addEventListener('click', async () => {
+  const button = el.querySelector('[data-close-order-from-list]');
+  button?.addEventListener('click', async () => {
     if (!(await confirmDialog('Bestellung abschicken? Danach kann niemand mehr etwas eintragen.', { confirmText: 'Abschicken' }))) return;
     const ctx = consolidatedListDialog?.ctx;
+    const progress = startButtonProgress(button);
     try {
       const mutationWorkspaceVersion = foodOrderWorkspaceVersion;
       const updatedOrder = await api.foodOrders.close(order.id);
       showToast('Bestellung abgeschickt.');
       if (ctx) reconcileLocalOrderMutation(updatedOrder, ctx, mutationWorkspaceVersion);
     } catch (err) {
+      progress.fail();
       showToast(err.message, { error: true });
       if (ctx) refreshFoodOrdersAfterMutationError(ctx);
     }
@@ -1742,12 +1746,18 @@ export function renderFoodOrders(container, ctx) {
   container.querySelectorAll('[data-close-order]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       if (!(await confirmDialog('Bestellung abschicken? Danach kann niemand mehr etwas eintragen.', { confirmText: 'Abschicken' }))) return;
+      // The view may have been rendered again while the confirmation was open.
+      const current = [...container.querySelectorAll('[data-close-order]')]
+        .find((button) => button.dataset.closeOrder === btn.dataset.closeOrder);
+      const progress = startButtonProgress(current ?? btn, { done: 'Fertig' });
       try {
         const mutationWorkspaceVersion = foodOrderWorkspaceVersion;
         const updatedOrder = await api.foodOrders.close(btn.dataset.closeOrder);
+        progress.done();
         showToast('Bestellung abgeschickt.');
         reconcileLocalOrderMutation(updatedOrder, ctx, mutationWorkspaceVersion);
       } catch (err) {
+        progress.fail();
         showToast(err.message, { error: true });
         refreshFoodOrdersAfterMutationError(ctx);
       }

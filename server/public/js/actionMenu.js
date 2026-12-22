@@ -83,13 +83,18 @@ export function wireActionMenus(container) {
     if (!panel.matches(':popover-open')) panel.showPopover();
     const anchor = menu.querySelector('summary').getBoundingClientRect();
     anchors.set(menu, { top: anchor.top, left: anchor.left });
-    const rect = panel.getBoundingClientRect();
+    // Layout size: the opening animation scales the painted box.
+    const rect = { width: panel.offsetWidth, height: panel.offsetHeight };
     const inset = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--space-2'));
     panel.style.left = `${Math.max(inset, Math.min(anchor.right - rect.width, window.innerWidth - rect.width - inset))}px`;
-    panel.style.top = `${Math.max(inset, anchor.bottom + rect.height + inset <= window.innerHeight
-      ? anchor.bottom : anchor.top - rect.height)}px`;
+    const below = anchor.bottom + rect.height + inset <= window.innerHeight;
+    panel.toggleAttribute('data-above', !below);
+    panel.style.top = `${Math.max(inset, below ? anchor.bottom : anchor.top - rect.height)}px`;
   };
   for (const menu of menus) {
+    // Only an opening by the user is animated; a menu that a live re-render
+    // rebuilds in its open state must not grow again.
+    menu.querySelector(':scope > summary').addEventListener('click', () => menu.classList.add('is-user-opened'), { signal });
     menu.addEventListener('toggle', () => {
       if (menu.open) menus.filter((other) => other !== menu).forEach((other) => closeMenu(other));
       if (menu.open) placeFloatingMenu(menu);

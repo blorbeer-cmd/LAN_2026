@@ -53,6 +53,10 @@
   --radius: 14px;
   --radius-lg: 20px;
   --motion-fast: 0.15s ease;
+  /* Markers and knobs that travel: fast start, tiny overshoot, settles. */
+  --motion-glide: 0.42s linear(0, 0.21 8%, 0.62 20%, 0.93 32%, 1.05 43%, 1.06 52%, 1.02 66%, 0.995 80%, 1);
+  /* Surfaces that grow out of the control that opened them. */
+  --motion-pop: 0.24s cubic-bezier(0.2, 0.9, 0.3, 1);
   --shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
   --nav-height: 64px;
   --topbar-height: 56px;
@@ -891,6 +895,25 @@ textarea {
   background: var(--bg-elevated);
   box-shadow: var(--shadow);
 }
+.action-menu.is-user-opened[open] > .action-menu-panel {
+  transform-origin: calc(100% - var(--space-7)) top;
+  animation: action-menu-in var(--motion-pop);
+}
+.action-menu.is-user-opened[open] > .action-menu-panel[data-above] {
+  transform-origin: calc(100% - var(--space-7)) bottom;
+}
+@keyframes action-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+}
+.action-menu > summary > .ui-icon {
+  transition: transform var(--motion-pop);
+}
+.action-menu[open] > summary > .ui-icon {
+  transform: rotate(180deg);
+}
 .action-menu-panel[popover] {
   position: fixed;
   inset: auto;
@@ -1378,7 +1401,22 @@ textarea {
   block-size: calc(var(--space-6) - var(--space-2));
   border-radius: var(--radius-full);
   background: var(--text);
-  transition: transform var(--motion-fast);
+  transition: transform var(--motion-glide);
+}
+/* Two identical keyframes: changing the name restarts the squash each time. */
+.poll-option-switch.is-switched:checked::before {
+  animation: switch-squash-on 0.38s ease-out;
+}
+.poll-option-switch.is-switched:not(:checked)::before {
+  animation: switch-squash-off 0.38s ease-out;
+}
+@keyframes switch-squash-on {
+  25% { scale: 1.4 0.72; }
+  60% { scale: 0.84 1.12; }
+}
+@keyframes switch-squash-off {
+  25% { scale: 1.4 0.72; }
+  60% { scale: 0.84 1.12; }
 }
 .poll-option-switch:checked {
   border-color: var(--accent);
@@ -1605,6 +1643,14 @@ textarea {
 .view-container.view-enter {
   animation: view-in 0.22s ease;
 }
+/* Between tabs of one area the header stays put and only the content fades,
+   so the gliding tab marker is visible from its first frame. */
+.view-container.view-enter:has(.section-tabs.is-continued) {
+  animation: none;
+}
+.view-container.view-enter:has(.section-tabs.is-continued) > .section-view {
+  animation: view-in 0.22s ease;
+}
 @keyframes view-in {
   from {
     opacity: 0;
@@ -1665,6 +1711,7 @@ textarea {
    of pixels apart with dead space between each, instead of reading as one
    navigation bar. */
 .bottom-nav-inner {
+  position: relative;
   display: flex;
   justify-content: space-around;
   max-width: 720px;
@@ -1838,28 +1885,28 @@ textarea {
   width: 15px;
   height: 15px;
 }
-/* Soft pill behind the active tab's icon (Material/iOS-style) — scales in
-   instead of popping, so switching tabs feels alive. */
-.nav-btn::before {
+/* Soft pill behind the active tab's icon (Material/iOS-style). One element
+   as wide as a slot, clipped to the pill in its middle, glides to the active
+   slot; navPill.js sets the slot count and position. */
+.bottom-nav-inner::before {
   content: '';
   position: absolute;
   top: 8px;
-  left: 50%;
-  width: 46px;
+  left: 0;
+  width: calc(100% / var(--nav-slot-count, 6));
   height: 27px;
-  border-radius: var(--radius-full);
+  clip-path: inset(0 calc(50% - 23px) round var(--radius-full));
   background: rgba(91, 140, 255, 0.17);
   opacity: 0;
-  transform: translateX(-50%) scale(0.55);
-  transition: opacity 0.18s ease, transform 0.18s ease;
+  transform: translateX(calc(var(--nav-slot-active, 0) * 100%));
+  transition: opacity 0.18s ease, transform var(--motion-glide);
   pointer-events: none;
+}
+.bottom-nav-inner[data-has-active]::before {
+  opacity: 1;
 }
 .nav-btn.active {
   color: var(--accent);
-}
-.nav-btn.active::before {
-  opacity: 1;
-  transform: translateX(-50%) scale(1);
 }
 .nav-btn.active .nav-icon {
   transform: translateY(-1px);
@@ -1910,6 +1957,70 @@ textarea {
 .btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+/* Waiting, confirmed and failed state of a button (buttonProgress.js). */
+.btn[data-progress] {
+  opacity: 1;
+}
+.btn[data-progress='pending'] {
+  cursor: progress;
+}
+.btn[data-progress='done'] {
+  background: var(--state-playing-bg);
+  color: var(--state-playing);
+  box-shadow: none;
+}
+.btn[data-progress='fail'] {
+  background: var(--danger-bg);
+  color: var(--danger);
+  box-shadow: none;
+  animation: btn-progress-shake 0.32s ease;
+}
+.btn-progress {
+  display: inline-grid;
+}
+.btn-progress-sizer,
+.btn-progress-label {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.btn-progress-sizer {
+  visibility: hidden;
+}
+.btn-progress-label {
+  animation: btn-progress-in 0.2s ease;
+}
+.btn-progress-ring {
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--radius-full);
+  animation: btn-progress-spin 0.8s linear infinite;
+}
+.btn[data-progress='done'] .btn-progress-label path {
+  stroke-dasharray: 24;
+  animation: btn-progress-check 0.32s ease-out;
+}
+@keyframes btn-progress-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-1));
+  }
+}
+@keyframes btn-progress-spin {
+  to { transform: rotate(1turn); }
+}
+@keyframes btn-progress-check {
+  from { stroke-dashoffset: 24; }
+}
+@keyframes btn-progress-shake {
+  20% { transform: translateX(-5px); }
+  45% { transform: translateX(4px); }
+  70% { transform: translateX(-2px); }
 }
 .btn-primary {
   background: var(--accent-gradient);
@@ -3992,6 +4103,42 @@ button.draft-pool-player {
 /* Phones share the full width so every tab keeps a comfortable tap target. */
 .section-tab {
   flex: 1 1 auto;
+}
+/* While the highlight travels, every tab lends its surface to a layer below
+   its label: tab surfaces, then the marker, then the text. sectionNav.js sets
+   the start position and removes the class at the end. */
+.section-tabs.is-gliding {
+  position: relative;
+  isolation: isolate;
+}
+.section-tabs.is-gliding .section-tab {
+  position: relative;
+  background: none;
+  box-shadow: none;
+  filter: none;
+  transform: none;
+}
+.section-tabs.is-gliding .section-tab::before,
+.section-tabs.is-gliding .section-tab[aria-current]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: inherit;
+  background: var(--bg-elevated-2);
+}
+.section-tabs.is-gliding .section-tab[aria-current]::after {
+  right: auto;
+  z-index: -1;
+  width: 100%;
+  background: var(--accent-gradient);
+  animation: section-tab-glide var(--motion-glide);
+}
+@keyframes section-tab-glide {
+  from {
+    width: var(--glide-width);
+    transform: translate(var(--glide-x), var(--glide-y));
+  }
 }
 /* On a wide column, stretching two tabs across 1080px would make them read as
    banners instead of navigation — from here they size to their own label. */

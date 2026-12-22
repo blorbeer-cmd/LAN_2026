@@ -1,5 +1,24 @@
 export const components = [
   {
+    "id": "button-progress",
+    "role": "composite-part",
+    "selector": ".btn-progress, .btn-progress-sizer, .btn-progress-label, .btn-progress-ring",
+    "owner": "public/css/style.css",
+    "contract": "components/controls.md#rückmeldung-am-button",
+    "purpose": "Pending, done and failed text inside a button; the button keeps its own geometry.",
+    "control": false
+  },
+  {
+    "id": "poll-option-switch-motion",
+    "role": "composite-part",
+    "selector": ".is-switched",
+    "owner": "public/css/style.css",
+    "contract": "components/poll-option-switch.md#11-permanente-varianten-und-befristete-ausnahmen",
+    "purpose": "State marker that allows the knob to squash after a real switch; no geometry.",
+    "control": false,
+    "properties": []
+  },
+  {
     "id": "kiosk-results",
     "role": "composite-part",
     "selector": ".kiosk-results, .kiosk-result-page, .kiosk-result-caption, .kiosk-result-meta, .kiosk-result-pages, .kiosk-result-player, .kiosk-result-name, .kiosk-result-table, .kiosk-result-table--market, .kiosk-result-table--ranking, .kiosk-result-win",
@@ -1430,6 +1449,29 @@ export const components = [
 ];
 
 export const permanentVariants = [
+  {
+    "id": "section-tab-gliding",
+    "role": "standard-control",
+    "selector": ".section-tabs.is-gliding .section-tab",
+    "owner": "public/css/style.css",
+    "contract": "components/controls.md#11-permanente-varianten-und-befristete-ausnahmen",
+    "reason": "While the highlight travels, tabs lend their surface to a layer below the label; the button's own geometry is unchanged.",
+    "properties": [
+      "box-shadow"
+    ]
+  },
+  {
+    "id": "section-tab-glide-layer",
+    "role": "composite-part",
+    "selector": ".section-tabs.is-gliding .section-tab::before, .section-tabs.is-gliding .section-tab[aria-current]::after",
+    "owner": "public/css/style.css",
+    "contract": "components/controls.md#11-permanente-varianten-und-befristete-ausnahmen",
+    "reason": "Temporary noninteractive surface layers behind the tab labels match the tab's box and radius.",
+    "properties": [
+      "border-radius",
+      "width"
+    ]
+  },
   {
     "id": "area-tour-modal",
     "role": "composite-part",

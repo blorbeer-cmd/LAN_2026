@@ -10,6 +10,7 @@
 import { profileRow } from '../profileRow.js';
 import { isAdmin, setAdmin } from '../admin.js';
 import { api } from '../api.js';
+import { startButtonProgress } from '../buttonProgress.js';
 import { state } from '../state.js';
 import { escapeHtml, avatarHtml } from '../format.js';
 import { getMyId } from '../whoami.js';
@@ -855,16 +856,20 @@ export function renderProfile(container, ctx) {
     }
   });
 
-  container.querySelector('#profile-save').addEventListener('click', async () => {
+  const saveButton = container.querySelector('#profile-save');
+  saveButton.addEventListener('click', async () => {
     const name = container.querySelector('#profile-name').value.trim();
     const realName = container.querySelector('#profile-real-name').value.trim();
     const color = container.querySelector('#profile-color').value;
     if (!name) return showToast('Name darf nicht leer sein.', { error: true });
+    const progress = startButtonProgress(saveButton, { pending: 'Speichert' });
     try {
       await api.players.update(myId, { name, realName: realName || null, color });
+      progress.done();
       await ctx.refresh();
       showToast('Gespeichert.');
     } catch (err) {
+      progress.fail();
       showToast(err.message, { error: true });
     }
   });

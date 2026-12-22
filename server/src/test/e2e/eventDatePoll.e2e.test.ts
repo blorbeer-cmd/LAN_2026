@@ -867,6 +867,8 @@ test('confirmed participants use clear poll modes, finish a round and keep resul
     await ownerPage.setViewportSize(viewport);
     await ratingActionMenu.locator('summary').click();
     await ownerPage.waitForFunction(() => document.querySelector('.action-menu[open]')?.closest('.event-poll-card')?.classList.contains('has-open-action-menu'));
+    // The panel grows out of its trigger; its geometry counts once it has settled.
+    await ratingActionMenu.locator('.action-menu-panel').evaluate((panel) => Promise.all(panel.getAnimations().map((animation) => animation.finished)));
     const menuGeometry = await ratingActionMenu.evaluate((menu) => {
       const panel = menu.querySelector('.action-menu-panel')!.getBoundingClientRect();
       return {
