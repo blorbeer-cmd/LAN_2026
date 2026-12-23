@@ -265,6 +265,8 @@ einer Serveranfrage im auslösenden Button: Ring mit Text, danach Haken mit Text
   `reset()` die Rückmeldung vor dem Re-Render. Der Haken würde das Ergebnis nur verzögern.
 - Alle Speichern-, Senden- und Anlegen-Buttons mit Serveranfrage nutzen diesen Helfer statt eines
   eigenen `disabled`. Schalter, reine Icon-Buttons und Menüeinträge bleiben ohne Rückmeldung.
+- Bedienelemente, die das Formular neu aufbauen (etwa Turnierformat oder To-Do-Art), sind während der
+  Anfrage gesperrt. Sonst ersetzt der Neuaufbau den wartenden Button durch einen aktiven.
 - `registry:button-progress` besitzt nur den Inhalt im Button, nicht dessen Maße.
 
 ### Text, Enge und Reflow

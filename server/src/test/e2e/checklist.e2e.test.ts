@@ -176,7 +176,17 @@ test('create a To-Do as one member, take it over as another, finish it in the de
   await page.click('.dt-popover [data-dt-today]');
   await page.waitForSelector('.dt-popover', { state: 'detached' });
 
+  // The kind rebuilds the form, so it stays locked while the request runs.
+  let answerTodo = () => {};
+  const todoAnswered = new Promise<void>((resolve) => { answerTodo = resolve; });
+  await page.route('**/api/checklist/tasks/todo', async (route) => {
+    await todoAnswered;
+    await route.continue();
+  }, { times: 1 });
   await page.click('#checklist-todo-form button[type="submit"]');
+  await page.waitForSelector('#checklist-todo-form button[data-progress="pending"]:disabled');
+  assert.equal(await page.locator('[data-todo-kind]:enabled').count(), 0);
+  answerTodo();
   await page.waitForSelector('.toast:has-text("To-Do erstellt")');
 
   const row = page.locator('[data-checklist-task]', { hasText: 'Mehrfachsteckdosen mitbringen' });

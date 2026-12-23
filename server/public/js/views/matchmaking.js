@@ -762,6 +762,9 @@ function openDrawTournamentDialog(draw, ctx) {
     bodyEl.querySelector('#draw-tournament-form').addEventListener('submit', async (event) => {
       event.preventDefault();
       read();
+      // Changing the format rebuilds the form, which would bring back an active submit button.
+      const formatSelect = bodyEl.querySelector('#draw-tournament-format');
+      formatSelect.disabled = true;
       const progress = startButtonProgress(event.currentTarget.querySelector('[type="submit"]'), { pending: 'Speichert' });
       try {
         const created = await api.tournaments.create({
@@ -792,6 +795,7 @@ function openDrawTournamentDialog(draw, ctx) {
           await reloadAfterLineupConflict(draw.id, close, ctx, err.message);
           return;
         }
+        formatSelect.disabled = false;
         progress.fail();
         showToast(err.message, { error: true });
       }

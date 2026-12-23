@@ -566,6 +566,12 @@ test('admin creates, displays and revokes a registration link in the UI', async 
       await assertNoOverflow(adminPage.locator('.modal-backdrop .modal').last());
     }
     await adminPage.selectOption('#admin-register-event', eventIds[0]);
+    await adminPage.route('**/api/auth/invites', (route) => (route.request().method() === 'POST'
+      ? route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"offline"}' })
+      : route.continue()));
+    await adminPage.click('#admin-register-invite-form button[type="submit"]');
+    await adminPage.waitForSelector('#admin-register-invite-form button[data-progress="fail"]:enabled');
+    await adminPage.unroute('**/api/auth/invites');
     await adminPage.click('#admin-register-invite-form button[type="submit"]');
     await adminPage.waitForSelector('#reauth-form');
     await adminPage.fill('#reauth-password', 'e2e bootstrap password');

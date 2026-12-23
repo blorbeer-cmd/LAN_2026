@@ -493,7 +493,13 @@ function openTip(initialRound, ctx, { data: initialData, rounds: initialRounds }
         if (!rounds.some((row) => row.id === roundId)) return dialog.close();
         render();
       } catch (error) {
-        if (key === scopeKey() && dialog.el.isConnected) { showToast(error.message, { error: true }); render(); }
+        if (key === scopeKey() && dialog.el.isConnected) {
+          showToast(error.message, { error: true });
+          render();
+          // render() replaced the waiting button, so the retry state goes on the new one.
+          const submit = dialog.el.querySelector('form [type="submit"]');
+          if (method === 'PUT' && submit && !submit.disabled) startButtonProgress(submit).fail();
+        }
       } finally { busy = false; }
     }
     dialog.el.querySelector('form').addEventListener('submit', (event) => {

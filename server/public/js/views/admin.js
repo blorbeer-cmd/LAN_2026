@@ -329,24 +329,24 @@ function openRegisterInviteDialog(ctx) {
   el.querySelector('#admin-register-invite-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     const progress = startButtonProgress(event.currentTarget.querySelector('button[type="submit"]'), { pending: 'Speichert' });
-    try {
-      const eventId = el.querySelector('#admin-register-event').value;
-      const expiresInMs = Number(el.querySelector('#admin-register-expires').value);
-      const created = await createLoginInvite('register', null, ctx, { expiresInMs, ...(eventId ? { eventId } : {}) });
-      if (created) close();
-    } finally {
-      progress.reset();
-    }
+    const eventId = el.querySelector('#admin-register-event').value;
+    const expiresInMs = Number(el.querySelector('#admin-register-expires').value);
+    const created = await createLoginInvite('register', null, ctx, { expiresInMs, ...(eventId ? { eventId } : {}) });
+    if (created) close();
+    else if (created === null) progress.reset();
+    else progress.fail();
   });
 }
 
+// Resolves true once created, null when the password prompt was cancelled and
+// false after an error, which is already shown.
 async function createLoginInvite(purpose, player, ctx, options = {}) {
   try {
     const invite = await withStepUp(
       () => api.auth.createInvite({ purpose, ...(player ? { playerId: player.id } : {}), ...options }),
       { title: 'Link erstellen' },
     );
-    if (invite === undefined) return false;
+    if (invite === undefined) return null;
     const enriched = { ...invite, playerName: player?.name || null };
     showToast(purpose === 'register' ? 'Registrierungslink erstellt.' : 'Link erstellt.');
     openInviteModal(enriched, ctx);

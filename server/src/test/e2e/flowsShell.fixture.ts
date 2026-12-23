@@ -1043,6 +1043,17 @@ flowTest('Orga Events tab and Profil use grouped help while admin tools stay out
   await page.click('#new-group-btn');
   await page.waitForSelector('#event-form');
   await page.fill('#event-name', GROUP_NAME);
+  // After a failed attempt the button must name the type chosen since.
+  await page.route('**/api/events', (route) => (route.request().method() === 'POST'
+    ? route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"offline"}' })
+    : route.continue()));
+  await page.click('#event-form-submit');
+  await page.waitForSelector('#event-form-submit[data-progress="fail"]');
+  await page.unroute('**/api/events');
+  await page.selectOption('#event-type', 'lan');
+  assert.equal(await page.locator('#event-form-submit[data-progress]').count(), 0);
+  assert.equal((await page.locator('#event-form-submit').textContent())?.trim(), 'Event anlegen');
+  await page.selectOption('#event-type', 'group');
   await page.click('#event-form-submit');
   const groupCard = page.locator('.event-card', { hasText: GROUP_NAME });
   await groupCard.waitFor();
@@ -2309,10 +2320,27 @@ flowTest('Turnier: create a K.O. bracket from a Match draw and play it to a cham
   await lobbyHelp.click();
   assert.equal(await lobbyHelp.getAttribute('aria-expanded'), 'true');
   await page.keyboard.press('Escape');
+  // A format change rebuilds the form; while the request runs it must not
+  // bring back an active submit button.
+  let createRequests = 0;
+  let answerCreate = () => {};
+  const createAnswered = new Promise<void>((resolve) => { answerCreate = resolve; });
+  await page.route('**/api/tournaments', async (route) => {
+    if (route.request().method() === 'POST') {
+      createRequests += 1;
+      await createAnswered;
+    }
+    await route.continue();
+  });
   await page.click('#draw-tournament-form button[type="submit"]');
+  await page.waitForSelector('#draw-tournament-form button[data-progress="pending"]:disabled');
+  assert.equal(await page.locator('#draw-tournament-format').isDisabled(), true);
+  answerCreate();
 
   // A two-team K.O. tournament shows one Finale fixture, not a bracket.
   await page.waitForSelector('.tournament-board-card:has(h2:text-is("Finale")) .tournament-fixture');
+  assert.equal(createRequests, 1);
+  await page.unroute('**/api/tournaments');
   assert.equal(await page.locator('.bracket-match').count(), 0);
   // Bracket sides are drawn at random, so compare the names regardless of side.
   assert.deepEqual((await page.locator('.tournament-fixture-team').allTextContents()).sort(), [...prefilledNames].sort(),

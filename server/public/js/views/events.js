@@ -1390,11 +1390,13 @@ function openEventForm(ctx, existing, { eventType: preselectedEventType } = {}) 
         wireDateTimeRange(modalEl, 'event-starts', 'event-ends', { minimumGapMs: 5 * 60 * 1000 });
         wireDateTimeField(modalEl, 'event-payment-due');
         wireInfoTooltips(modalEl);
+        const typeSelect = modalEl.querySelector('#event-type');
+        let progress = null;
         // Switching the type live retitles the dialog and shows or hides the
         // period and money blocks. Their values stay put so switching back and
         // forth does not silently discard what was already typed; the submit
         // below simply never sends them for a group.
-        modalEl.querySelector('#event-type')?.addEventListener('change', (event) => {
+        typeSelect.addEventListener('change', (event) => {
           isGroup = isGroupEventType(event.currentTarget.value);
           modalEl
             .querySelectorAll('[data-event-schedule-fields], [data-event-payment-fields]')
@@ -1406,6 +1408,8 @@ function openEventForm(ctx, existing, { eventType: preselectedEventType } = {}) 
           if (heading) heading.textContent = title;
           modalEl.querySelector('.modal')?.setAttribute('aria-label', title);
           const submit = modalEl.querySelector('#event-form-submit');
+          // Otherwise the end of "Nochmal" would bring back the previous type's label.
+          progress?.reset();
           if (submit && !isEdit) submit.textContent = eventFormSubmitLabel(isGroup);
         });
         modalEl.querySelector('#event-form').addEventListener('submit', async (e) => {
@@ -1472,7 +1476,8 @@ function openEventForm(ctx, existing, { eventType: preselectedEventType } = {}) 
             description: description || null,
           };
 
-          const progress = startButtonProgress(modalEl.querySelector('#event-form-submit'), { pending: 'Speichert' });
+          typeSelect.disabled = true;
+          progress = startButtonProgress(modalEl.querySelector('#event-form-submit'), { pending: 'Speichert' });
           try {
             if (isEdit) {
               await api.events.update(existing.id, payload);
@@ -1488,6 +1493,8 @@ function openEventForm(ctx, existing, { eventType: preselectedEventType } = {}) 
               showToast(isGroup ? 'Gruppe angelegt. Jetzt Mitglieder einladen.' : 'Event angelegt. Jetzt Teilnehmende einladen.');
             }
           } catch (err) {
+            // The type of an existing event is fixed.
+            typeSelect.disabled = isEdit;
             progress.fail();
             showToast(err.message, { error: true });
           }

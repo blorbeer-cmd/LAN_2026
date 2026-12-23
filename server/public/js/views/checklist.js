@@ -691,6 +691,10 @@ async function openCreateTodoForm(ctx, myId, existing = null) {
       if (!trimmedTitle) return;
       const trimmedDescription = description.trim() || undefined;
       const progress = startButtonProgress(e.currentTarget.querySelector('[type="submit"]'), { pending: 'Speichert' });
+      // Changing the kind rebuilds the form, which would bring back an active submit button.
+      const kindButtons = bodyEl.querySelectorAll('[data-todo-kind]');
+      const lockKind = (locked) => kindButtons.forEach((button) => { button.disabled = locked; });
+      lockKind(true);
       if (existing) {
         try {
           const updated = await api.checklist.updateTask(existing.id, myId, {
@@ -704,6 +708,7 @@ async function openCreateTodoForm(ctx, myId, existing = null) {
           showToast('Gespeichert.');
           ctx.rerender();
         } catch (err) {
+          lockKind(false);
           progress.fail();
           showToast(err.message, { error: true });
         }
@@ -718,6 +723,7 @@ async function openCreateTodoForm(ctx, myId, existing = null) {
         showToast('To-Do erstellt.');
         ctx.rerender();
       } catch (err) {
+        lockKind(false);
         progress.fail();
         showToast(err.message, { error: true });
       }
