@@ -486,7 +486,7 @@ function renderPollActions(poll) {
     }
   }
   actions.push(`<button type="button" class="btn btn-sm" data-share-poll="${escapeHtml(poll.id)}">Link kopieren</button>`);
-  return actionMenuHtml(actions, `Aktionen für Umfrage ${poll.title}`);
+  return actionMenuHtml(actions, `Aktionen für Umfrage ${poll.title}`, { key: `event-poll-${poll.id}` });
 }
 
 function renderRound(poll) {

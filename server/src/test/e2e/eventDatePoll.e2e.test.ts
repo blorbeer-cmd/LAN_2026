@@ -582,6 +582,15 @@ test('confirmed participants use clear poll modes, finish a round and keep resul
 
   await memberCreated.locator('[data-poll-choice]').nth(1).tap();
   await memberCreated.locator('[data-poll-choice]').nth(0).tap();
+  // Saving reloads the list afterwards; hold that answer back to let it land
+  // on an open menu below.
+  let answerList = () => {};
+  const listAnswered = new Promise<void>((resolve) => { answerList = resolve; });
+  const isPollList = (url: URL) => /^\/api\/events\/[^/]+\/polls$/.test(url.pathname);
+  await memberPage.route(isPollList, async (route) => {
+    if (route.request().method() === 'GET') await listAnswered;
+    await route.continue();
+  });
   await memberCreated.locator('[data-save-poll]').tap();
   await memberPage.waitForFunction(() => {
     const poll = Array.from(document.querySelectorAll('[data-poll-group]')).find((element) => element.textContent?.includes('Welche Verpflegung?'));
@@ -595,6 +604,14 @@ test('confirmed participants use clear poll modes, finish a round and keep resul
   );
   assert.equal(await memberCreated.locator('[data-poll-choice]').nth(1).locator('.ui-icon').count(), 0, 'the compact selected action has no redundant check icon');
 
+  // The render that follows must not close the menu under the user's finger.
+  await memberCreated.locator('.action-menu > summary').click();
+  await memberCreated.locator('[data-edit-poll]').waitFor();
+  const openMenu = await memberCreated.locator('.action-menu').elementHandle();
+  answerList();
+  await memberPage.waitForFunction((menu) => !menu!.isConnected, openMenu);
+  assert.equal(await memberCreated.locator('[data-edit-poll]').isVisible(), true, 'the open menu survives the reload');
+  await memberPage.unroute(isPollList);
   await choosePollAction(memberCreated, '[data-edit-poll]');
   await memberPage.waitForSelector('#event-poll-edit-form');
   assert.equal(await memberPage.locator('#event-poll-edit-form [data-poll-option-id] [data-remove-poll-option]').count(), 3);
