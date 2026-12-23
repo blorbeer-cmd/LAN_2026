@@ -529,6 +529,7 @@ function openPasswordDialog() {
         el.querySelector('[data-password-cancel]').addEventListener('click', () => el.querySelector('[data-close]')?.click());
         el.querySelector('#profile-password-form').addEventListener('submit', async (event) => {
           event.preventDefault();
+          const progress = startButtonProgress(event.currentTarget.querySelector('[type="submit"]'), { pending: 'Speichert' });
           try {
             await api.auth.changePassword({
               currentPassword: el.querySelector('#profile-current-password').value,
@@ -537,6 +538,7 @@ function openPasswordDialog() {
             close();
             showToast('Passwort geändert. Andere Geräte wurden abgemeldet.');
           } catch (error) {
+            progress.fail();
             showToast(error.message, { error: true });
           }
         });

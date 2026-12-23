@@ -255,12 +255,19 @@ seiner tatsächlichen Klassenvariante.
 einer Serveranfrage im auslösenden Button: Ring mit Text, danach Haken mit Text oder „Nochmal“.
 
 - Der Button ist gesperrt, solange er wartet oder bestätigt; nach einem Fehler sofort wieder aktiv.
+  Sperrt das Formular ihn danach selbst (ungültige Eingabe), bleibt diese Sperre bestehen.
 - Der Ring erscheint erst nach 150 ms, damit schnelle Antworten nicht flackern.
 - Die Höhe bleibt gleich, die ursprüngliche Breite wird nie unterschritten. Kurze Texte wählen,
   damit der Button nicht wächst.
 - Ein Live-Re-Render der Ansicht wartet kurz, bis die Rückmeldung sichtbar war. Navigation,
   Zeiger- und Tastatureingaben heben das auf; eine hängende Anfrage hält ihn höchstens 1 s auf.
 - Das angesagte Ergebnis bleibt der Toast. Schließt der Erfolg den Dialog, entfällt der Haken.
+- Ist das Ergebnis selbst direkt sichtbar (neuer Listeneintrag, aktualisierte Karte), beendet
+  `reset()` die Rückmeldung vor dem Re-Render. Der Haken würde das Ergebnis nur verzögern.
+- Alle Speichern-, Senden- und Anlegen-Buttons mit Serveranfrage nutzen diesen Helfer statt eines
+  eigenen `disabled`. Schalter, reine Icon-Buttons und Menüeinträge bleiben ohne Rückmeldung.
+- Bedienelemente, die das Formular neu aufbauen (etwa Turnierformat oder To-Do-Art), sind während der
+  Anfrage gesperrt. Sonst ersetzt der Neuaufbau den wartenden Button durch einen aktiven.
 - `registry:button-progress` besitzt nur den Inhalt im Button, nicht dessen Maße.
 
 ### Text, Enge und Reflow

@@ -741,6 +741,12 @@ test('real LAN account, automatic orga credits, own-game betting notification, h
   await lateDialog.locator('[data-tip-group]').selectOption(ownRoundLabel);
   await lateDialog.getByRole('radiogroup').locator('label').first().click();
   await lateDialog.locator('[name="stake"]').fill('1');
+  await member.route(`**/rounds/${ownLateRound.id}/tip**`, (route) => route.fulfill({
+    status: 503, contentType: 'application/json', body: '{"error":"offline"}',
+  }), { times: 1 });
+  await lateDialog.locator('button[type="submit"]').click();
+  await lateDialog.locator('button[type="submit"][data-progress="fail"]').waitFor();
+  assert.equal(await lateDialog.locator('[name="stake"]').inputValue(), '1', 'a failed save keeps the entered tip');
   const savedLateTip = member.waitForResponse((response) => response.url().includes(`/rounds/${ownLateRound.id}/tip`)
     && response.request().method() === 'PUT' && response.status() === 200);
   await lateDialog.locator('button[type="submit"]').click();

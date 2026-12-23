@@ -963,7 +963,7 @@ function openVoteStartForm(ctx) {
         // Every selected game counts, also one a filter currently hides.
         const gameIds = catalog.filter((game) => selected.has(game.id)).map((game) => game.id);
         if (gameIds.length === 0) return showToast('Bitte mindestens ein Spiel auswählen.', { error: true });
-        submitButton.disabled = true;
+        const progress = startButtonProgress(submitButton, { pending: 'Startet' });
         try {
           // No ctx.refresh() (a full loadAll()): patch state.votes straight
           // from our own response and do a plain rerender() instead — see the
@@ -983,7 +983,7 @@ function openVoteStartForm(ctx) {
           ctx.rerender();
           showToast('Abstimmung gestartet.');
         } catch (err) {
-          submitButton.disabled = false;
+          progress.fail();
           showToast(err.message, { error: true });
         }
       });

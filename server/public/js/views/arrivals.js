@@ -3,6 +3,7 @@
 // or departure.
 
 import { api } from '../api.js';
+import { startButtonProgress } from '../buttonProgress.js';
 import { eventPlayers, state } from '../state.js';
 import { escapeHtml, avatarHtml, formatDateTime } from '../format.js';
 import { openModal, confirmDialog } from '../modal.js';
@@ -428,6 +429,7 @@ function openCarpoolForm(direction, myId, ctx, existing = null) {
           if (Number.isNaN(startAt) || Number.isNaN(etaAt)) {
             return showToast('Bitte gültige Datum/Uhrzeit-Werte eintragen.', { error: true });
           }
+          const progress = startButtonProgress(e.currentTarget.querySelector('[type="submit"]'), { pending: 'Speichert' });
           try {
             if (isEdit) {
               await api.arrivals.editCarpool(existing.id, { playerId: myId, label, startLocation, startAt, etaAt, seatsTotal });
@@ -439,6 +441,7 @@ function openCarpoolForm(direction, myId, ctx, existing = null) {
             showToast(isEdit ? 'Fahrgemeinschaft aktualisiert.' : 'Fahrgemeinschaft angelegt.');
             ctx.rerender();
           } catch (err) {
+            progress.fail();
             showToast(err.message, { error: true });
           }
         });
@@ -520,6 +523,7 @@ export function renderArrivals(container, ctx) {
     if (Number.isNaN(arrivalAt) || Number.isNaN(departureAt)) {
       return showToast('Bitte gültige Datum/Uhrzeit-Werte eintragen.', { error: true });
     }
+    const progress = startButtonProgress(e.currentTarget.querySelector('[type="submit"]'), { pending: 'Speichert' });
     try {
       await api.arrivals.saveMine({
         playerId: myId,
@@ -527,10 +531,12 @@ export function renderArrivals(container, ctx) {
         departureAt,
         note: container.querySelector('#arrival-note').value.trim() || null,
       });
+      progress.done();
       dirty = true;
       showToast('An- & Abreise gespeichert.');
       ctx.rerender();
     } catch (err) {
+      progress.fail();
       showToast(err.message, { error: true });
     }
   });
