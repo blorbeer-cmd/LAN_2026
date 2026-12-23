@@ -40,13 +40,16 @@ export function startButtonProgress(button, { pending = 'Sendet', done = 'Gespei
     button.replaceChildren(box);
     button.dataset.progress = state;
   };
-  const reset = () => {
+  const restoreLabel = () => {
     clearTimeout(timer);
     active.delete(button);
     if (hold?.button === button) hold = null;
     button.replaceChildren(...original);
     delete button.dataset.progress;
     button.removeAttribute('aria-busy');
+  };
+  const reset = () => {
+    restoreLabel();
     button.disabled = false;
   };
 
@@ -66,10 +69,12 @@ export function startButtonProgress(button, { pending = 'Sendet', done = 'Gespei
     },
     fail() {
       reset();
-      active.set(button, { reset });
+      // The button is usable again from here on, so the form may lock it itself
+      // (e.g. invalid input); the end of the retry label must not undo that.
+      active.set(button, { reset: restoreLabel });
       show('fail', 'Nochmal', '');
       hold = { button, until: performance.now() + FAIL_MS };
-      timer = setTimeout(reset, FAIL_MS);
+      timer = setTimeout(restoreLabel, FAIL_MS);
     },
     reset,
   };

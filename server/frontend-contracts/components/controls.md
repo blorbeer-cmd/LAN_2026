@@ -255,6 +255,7 @@ seiner tatsächlichen Klassenvariante.
 einer Serveranfrage im auslösenden Button: Ring mit Text, danach Haken mit Text oder „Nochmal“.
 
 - Der Button ist gesperrt, solange er wartet oder bestätigt; nach einem Fehler sofort wieder aktiv.
+  Sperrt das Formular ihn danach selbst (ungültige Eingabe), bleibt diese Sperre bestehen.
 - Der Ring erscheint erst nach 150 ms, damit schnelle Antworten nicht flackern.
 - Die Höhe bleibt gleich, die ursprüngliche Breite wird nie unterschritten. Kurze Texte wählen,
   damit der Button nicht wächst.

@@ -30,3 +30,18 @@ test('a live render waits for the confirmation, but navigation drops it for good
   t.mock.timers.tick(1000);
   assert.deepEqual(renders, ['live'], 'the queued render never reaches the next view');
 });
+
+test('the end of the retry label keeps a lock the form has set meanwhile', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  globalThis.document = { createElement: stubElement };
+  t.after(() => { delete globalThis.document; });
+  const button = stubElement();
+  startButtonProgress(button).fail();
+  assert.equal(button.disabled, false, 'a failed request can be retried at once');
+  assert.equal(button.dataset.progress, 'fail');
+
+  button.disabled = true;
+  t.mock.timers.tick(2000);
+  assert.equal(button.dataset.progress, undefined);
+  assert.equal(button.disabled, true);
+});
