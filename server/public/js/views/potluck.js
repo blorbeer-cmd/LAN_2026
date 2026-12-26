@@ -16,6 +16,7 @@ import { showToast } from '../toast.js';
 import { emptyStateHtml } from '../emptyState.js';
 import { icon } from '../icons.js';
 import { actionMenuHtml } from '../actionMenu.js';
+import { shareLinkButtonHtml } from '../shareLink.js';
 import { currentPlayerHasAdminRole } from '../adminAccess.js';
 import { dateTimeFieldHtml, wireDateTimeField } from '../dateTimeField.js';
 import {
@@ -206,16 +207,18 @@ function categoryHtml(list, group, myId) {
 }
 
 function listCardHtml(list, myId) {
-  const menu = canManage(list, myId)
-    ? actionMenuHtml(
-        [
-          `<button type="button" class="btn btn-sm" data-potluck-edit-list="${escapeHtml(list.id)}">Bearbeiten</button>`,
-          `<button type="button" class="btn btn-sm btn-danger" data-potluck-delete-list="${escapeHtml(list.id)}">Löschen</button>`,
-        ],
-        `Aktionen für ${list.title}`,
-        { key: `potluck-${list.id}` },
-      )
-    : '';
+  const manageable = canManage(list, myId);
+  // Everyone may share the list; without management rights that single entry
+  // is a direct button instead of a menu.
+  const menu = actionMenuHtml(
+    [
+      manageable && `<button type="button" class="btn btn-sm" data-potluck-edit-list="${escapeHtml(list.id)}">Bearbeiten</button>`,
+      shareLinkButtonHtml('potluck', list.id, list.title),
+      manageable && `<button type="button" class="btn btn-sm btn-danger" data-potluck-delete-list="${escapeHtml(list.id)}">Löschen</button>`,
+    ],
+    `Aktionen für ${list.title}`,
+    { key: `potluck-${list.id}` },
+  );
   const addButton = myId
     ? `<button type="button" class="btn btn-primary btn-sm" data-potluck-add-entry="${escapeHtml(list.id)}">Eintragen</button>`
     : '';
@@ -223,7 +226,7 @@ function listCardHtml(list, myId) {
   return `<article class="card stack food-order-card potluck-card" data-potluck-card="${escapeHtml(list.id)}">
       <div class="food-order-card-header">
         <strong class="food-order-card-title">${escapeHtml(list.title)}</strong>
-        ${addButton || menu ? `<span class="food-order-card-header-end">${addButton}${menu}</span>` : ''}
+        <span class="food-order-card-header-end">${addButton}${menu}</span>
       </div>
       ${listMetaHtml(list) || notesHtml ? `<div class="food-order-card-lead">${listMetaHtml(list)}${notesHtml}</div>` : ''}
       <div class="potluck-categories">

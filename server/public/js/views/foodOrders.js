@@ -41,6 +41,7 @@ import {
 } from '../foodOrderModel.js';
 import { createDeferredInteractiveRender } from '../deferredInteractiveRender.js';
 import { actionMenuHtml, wireActionMenus } from '../actionMenu.js';
+import { shareLinkButtonHtml, wireShareLinks } from '../shareLink.js';
 import { clearPotluckCache, potluckSectionHtml, refreshPotluck, wirePotluckSection } from './potluck.js';
 
 export { normalizePaypalInput, paypalEmailFromLink, paypalPayUrl } from '../paypal.js';
@@ -848,11 +849,13 @@ function wireDescSuggest(wrapper) {
 
 // Header actions of one order card: the next lock step as a compact neutral
 // button, every further management action in the shared "Aktion" menu. Only
-// the creator or an admin may manage an order (routes/foodOrders.ts).
+// the creator or an admin may manage an order (routes/foodOrders.ts); everyone
+// else gets the group toggle and the share link as direct buttons.
 function renderOrderActions(order, myId, { expanded = true } = {}) {
   const groupToggle = expanded ? renderGroupToggleAll(order) : '';
+  const share = shareLinkButtonHtml('order', order.id, order.title);
   if (!myId || (order.createdBy !== myId && !currentPlayerHasAdminRole())) {
-    return groupToggle;
+    return `${groupToggle}${share}`;
   }
   const finalized = Boolean(order.finalizedAt);
   const menuItem = (attr, label) => `<button type="button" class="btn btn-sm" ${attr}="${order.id}">${label}</button>`;
@@ -869,6 +872,7 @@ function renderOrderActions(order, myId, { expanded = true } = {}) {
   } else {
     menu.push(menuItem('data-reopen-order', 'Wieder öffnen'));
   }
+  menu.push(share);
   menu.push(`<button type="button" class="btn btn-sm btn-danger" data-delete-order="${order.id}">Löschen</button>`);
   return `${primary}${actionMenuHtml(menu, `Aktionen für ${order.title}`, { key: `food-order-${order.id}` })}`;
 }
@@ -1599,6 +1603,7 @@ export function renderFoodOrders(container, ctx) {
   container.querySelectorAll('[data-desc-suggest]').forEach((wrapper) => wireDescSuggest(wrapper));
 
   wirePotluckSection(container, ctx, myId);
+  wireShareLinks(container);
 
   container.querySelector('#order-new-btn').addEventListener('click', () => {
     if (!myId) return showToast('Bitte zuerst auswählen, wer du bist.', { error: true });

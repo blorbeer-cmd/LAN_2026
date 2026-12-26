@@ -305,7 +305,7 @@ test('confirmed participants use clear poll modes, finish a round and keep resul
       },
     });
   });
-  await choosePollAction(ownerPoll, '[data-share-poll]');
+  await choosePollAction(ownerPoll, '[data-share-link]');
   await ownerPage.locator('.toast', { hasText: 'Link kopiert.' }).waitFor();
   const sharedLink = await ownerPage.evaluate(() => (window as unknown as { __copiedPollLink?: string }).__copiedPollLink);
   assert.equal(sharedLink, `${BASE_URL}/u/${sharedPollId}`);

@@ -41,20 +41,30 @@ Diese Datei enthält die aus dem Designkern verschobenen Regeln zu Sitzstatus, B
   Hauptgericht, Salat & Beilage, Dessert, Snacks, Getränke and Sonstiges; at most 12 categories of
   30 characters, no duplicates). Opening a list notifies the others with a toast. Each list is one
   full-width card: the title, a compact gradient „Eintragen“ and, for its creator or an admin, an
-  „Aktion“ menu with „Bearbeiten“ and „Löschen“. Below the meta line (time, creator, number of
+  „Aktion“ menu with „Bearbeiten“, the share link and „Löschen“; everyone else gets the share link
+  as a direct button (see „Share links“ below). Below the meta line (time, creator, number of
   entries) the categories follow in the list's order, each with its entry count; an empty category
   reads „Noch nichts“, so gaps are visible at a glance. An entry names what someone brings, the
   category, optionally for how many people (1–99) and the hints vegetarisch, vegan, glutenfrei,
   laktosefrei, enthält Nüsse or enthält Alkohol. Everyone changes or removes only their own entries;
   admins may change or remove any. A category that still holds entries cannot be removed from the
   list. The lists belong to the `food` area and are hidden with it.
+- **Share links** — Every participant can share one poll, To-Do (in its details), Mitbring-Liste or
+  Sammelbestellung. On phones the button reads „Link teilen“ and opens the system share sheet,
+  because the installed web app has no address bar; on laptops, and where the browser offers no
+  share sheet, it reads „Link kopieren“. The short links `/u/<pollId>`, `/t/<taskId>`,
+  `/m/<listId>` and `/b/<orderId>` lead, after the login gate if needed, to the entry's event and
+  highlight its card; a To-Do opens its details once. A deleted entry's link opens its area. A link
+  never grants access: whoever is not a confirmed participant of the event, or opens it after the
+  event ended, stays in their own event and is told so, with a pointer to open invitations in „Mein
+  Profil“.
 - **Food orders** — Open and historical orders use one full-width nested card per row with the
   standard hairline border and no accent rails or state badges. The card header holds the title and,
   for the creator or an admin, the next lock step as a compact neutral button (`Abschicken` for an
   open order, `Schließen` for a sent one) plus the shared `Aktion` menu with `Bestellübersicht`,
-  `Info bearbeiten`, `Wieder öffnen` and `Löschen` as the state allows. Once an order has several
+  `Info bearbeiten`, `Wieder öffnen`, the share link and `Löschen` as the state allows. Once an order has several
   orderer groups, the menu starts with `Alle ausklappen`/`Alle einklappen`; members who do not manage
-  the order get that toggle as a direct button instead of a one-entry menu. Below the header one compact meta line lists, in this
+  the order get that toggle and the share link as direct buttons instead of a menu. Below the header one compact meta line lists, in this
   order and leaving out empty values: the state in Historie (`Abgeschickt`/`Geschlossen`), the
   creator, `Versand 20.08. 19:30 Uhr` or else the creation time, the number of people, `offen <Betrag>`
   or `alle bezahlt`, `1 Preis fehlt`/`<n> Preise fehlen`, and a `Speisekarte` link. Free-text info
@@ -182,7 +192,7 @@ Diese Datei enthält die aus dem Designkern verschobenen Regeln zu Sitzstatus, B
   not yet taken it sees „Übernehmen“ (an optional comment belongs to that person), whoever has
   sees „Abgeben“; both share one width. Once the last person gives it back, it is open again.
   Clicking a row opens a compact detail dialog with the description, Art, „Erstellt von“,
-  „Übernommen von“, comments and the due date, plus the actions „Löschen“, „Bearbeiten“,
+  „Übernommen von“, comments and the due date, plus the share link and the actions „Löschen“, „Bearbeiten“,
   „Abgeben“ and the one gradient next step („Übernehmen“, „Erledigt“ or „Archivieren“). A done
   To-Do stays in the list, muted and struck through, until a participant, the creator or an admin
   archives it; archived To-Dos live in the initially collapsed „Historie“ section whose open state

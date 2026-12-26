@@ -1,7 +1,7 @@
 import { actionMenuHtml, wireActionMenus } from '../actionMenu.js';
 import { api } from '../api.js';
 import { startButtonProgress } from '../buttonProgress.js';
-import { copyText } from '../clipboard.js';
+import { shareLinkButtonHtml, wireShareLinks } from '../shareLink.js';
 import { state } from '../state.js';
 import { escapeHtml } from '../format.js';
 import { showToast } from '../toast.js';
@@ -485,7 +485,7 @@ function renderPollActions(poll) {
       actions.push(`<button type="button" class="btn btn-sm" data-reopen-poll="${escapeHtml(poll.id)}">Wieder öffnen</button>`);
     }
   }
-  actions.push(`<button type="button" class="btn btn-sm" data-share-poll="${escapeHtml(poll.id)}">Link kopieren</button>`);
+  actions.push(shareLinkButtonHtml('poll', poll.id, poll.title));
   return actionMenuHtml(actions, `Aktionen für Umfrage ${poll.title}`, { key: `event-poll-${poll.id}` });
 }
 
@@ -1061,18 +1061,7 @@ function wirePollActions(container, event, polls, ctx) {
       button.disabled = false;
     }
   }));
-  container.querySelectorAll('[data-share-poll]').forEach((button) => button.addEventListener('click', async () => {
-    // Short server route (routes/pollShareLink.ts): it picks the poll's event
-    // and newest round when the link is opened, so the link stays short and
-    // keeps working after "Neue Runde".
-    const url = `${location.origin}/u/${encodeURIComponent(button.dataset.sharePoll)}`;
-    try {
-      await copyText(url);
-      showToast('Link kopiert.');
-    } catch {
-      showToast(`Kopieren hat nicht geklappt. Link: ${url}`, { error: true, duration: 8000 });
-    }
-  }));
+  wireShareLinks(container);
   container.querySelectorAll('[data-reopen-poll]').forEach((button) => button.addEventListener('click', () => {
     const poll = findPoll(polls, button.dataset.reopenPoll);
     if (poll) openReopenForm(event, poll, ctx);

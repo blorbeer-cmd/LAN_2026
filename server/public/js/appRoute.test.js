@@ -40,6 +40,12 @@ test('arcade game routes and existing targeted hashes stay distinct', () => {
     appHash('foodOrders', null, { type: 'order', id: 'order 1' }),
     '#foodOrders/order%201',
   );
+  // Essen links a Mitbring-Liste next to its orders.
+  assert.deepEqual(parseAppHash('#foodOrders/potluck/liste-1').searchTarget, { type: 'potluck', id: 'liste-1' });
+  assert.equal(appHash('foodOrders', null, { type: 'potluck', id: 'liste-1' }), '#foodOrders/potluck/liste-1');
+  // A To-Do link opens its dialog once, so the stored hash drops the id.
+  assert.deepEqual(parseAppHash('#checklist/todo-1').searchTarget, { type: 'task', id: 'todo-1' });
+  assert.equal(appHash('checklist', null, { type: 'task', id: 'todo-1' }), '#checklist');
   assert.deepEqual(parseAppHash('#events/lan%201').searchTarget, { type: 'event', id: 'lan 1' });
   assert.equal(appHash('events', null, { type: 'event', id: 'lan 1' }), '#events/lan%201');
 });

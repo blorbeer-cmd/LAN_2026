@@ -20,6 +20,7 @@ import {
 import { createE2EDiagnosticTest } from './e2eDiagnostics';
 import { startE2EServer, type E2EServer } from './e2eServer';
 import { openMoreViewEntry } from './navHelpers';
+import { assertNoOverflow } from './visualHelpers';
 
 let BASE_URL: string;
 
@@ -269,6 +270,27 @@ test('several members take over the same To-Do and each gives it back on their o
   await page.waitForSelector('.toast:has-text("Abgegeben")');
   await row.locator('[data-claim-task]').waitFor();
   assert.equal(await row.locator('.checklist-table-who').innerText(), 'E2E Checklist Bob');
+});
+
+test('a shared To-Do link opens its details once and says so when the event is not accessible', async () => {
+  const row = page.locator('[data-checklist-task]', { hasText: 'Namensschilder drucken' });
+  const taskId = (await row.getAttribute('data-checklist-task')) as string;
+  await row.locator('[data-task-detail]').click();
+  await page.locator('.modal [data-share-link]').waitFor();
+  await assertNoOverflow(page.locator('.modal'));
+  await page.keyboard.press('Escape');
+
+  const details = page.locator('.modal h2', { hasText: 'Namensschilder drucken' });
+  await page.goto(`${BASE_URL}/t/${taskId}`);
+  await details.waitFor();
+  assert.equal(new URL(page.url()).hash, '#checklist', 'a reload must not open the dialog again');
+  // The view heading takes focus after navigation; the dialog must win.
+  assert.ok(await page.evaluate(() => Boolean(document.activeElement?.closest('.modal'))));
+
+  await page.goto(`${BASE_URL}/?eventId=fremdes-event#checklist/${taskId}`);
+  await page.locator('.toast', { hasText: 'du bist dort nicht dabei' }).waitFor();
+  await row.waitFor();
+  assert.equal(await details.count(), 0, 'the entry of an inaccessible event must not be looked up elsewhere');
 });
 
 test('the Packliste draft and its focus survive a realtime re-render of the area', async () => {

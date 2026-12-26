@@ -9,7 +9,7 @@ import path from 'path';
 
 import { apiRouter } from './routes';
 import { agentRouter } from './routes/agent';
-import { POLL_SHARE_PATH, pollShareLinkHandler } from './routes/pollShareLink';
+import { registerShareLinks } from './routes/shareLinks';
 import { config } from './config';
 
 export function createApp(): express.Express {
@@ -60,8 +60,8 @@ export function createApp(): express.Express {
     res.sendFile(path.join(publicDir, 'img', 'apple-touch-icon.png'));
   });
 
-  // Short poll links ("Link kopieren" in a poll's action menu).
-  app.get(POLL_SHARE_PATH, pollShareLinkHandler);
+  // Short links to one poll, To-Do, Mitbring-Liste or Sammelbestellung.
+  registerShareLinks(app);
 
   // SPA fallback: any non-API route serves the app shell.
   app.get('*', (req, res, next) => {
