@@ -20,6 +20,7 @@ import { initNavBadges, noteNavViewOpened, renderNavBadges } from './navBadges.j
 import { setDraftState } from './views/matchmaking.js';
 import { openInfoBoard } from './views/infoBoard.js';
 import { openPlayerDetail } from './views/playerDetail.js';
+import { clearTaskTarget, prepareTaskTarget } from './views/checklist.js';
 import { clearFoodOrderTarget, prepareFoodOrderTarget, refreshFoodOrders } from './views/foodOrders.js';
 import { foodNoticeVisible } from './potluckModel.js';
 import { prepareEventTarget } from './views/events.js';
@@ -74,6 +75,8 @@ let pendingSearchTarget = null;
 // opens before the event's polls have refreshed); without this the new DOM
 // would silently drop the frame the reader was sent to look for.
 let highlightedSearchTarget = null;
+// Set while that target is kept in view, until the reader's first input.
+let searchTargetInView = false;
 let pendingViewHeadingFocus = false;
 let renderRevision = 0;
 const resolvedLazyRenderers = new Map();
@@ -597,24 +600,28 @@ async function activateEvent(eventId, { navigate, searchTarget = null } = {}) {
   return queued;
 }
 
-// The one entry point for "a notification wants me somewhere". Its event may
+// The one entry point for "a notification or a shared link wants me somewhere". Its event may
 // be gone by the time it is tapped — ended, cancelled, or the participation
 // withdrawn — and PUT /api/me/active-event answers 404 for all three. That is
 // an expected outcome of a stale link, not a startup failure: say so once and
 // still take the reader to the promised view in whatever workspace is active.
+// The answer never tells which of these cases applies, so the message names
+// what the reader can do. Resolves to whether the event is now active.
 async function followEventDeepLink(eventId, view, searchTarget = null) {
   try {
     await activateEvent(eventId, { navigate: view, searchTarget });
+    return true;
   } catch (error) {
     // Defensive on purpose: this catch runs during startup, so throwing a
     // second time here would reintroduce exactly the aborted-startup bug it
     // exists to prevent.
     if (error?.status === 404) {
-      showToast('Das Event dieser Mitteilung ist nicht mehr verfügbar.', { error: true });
+      showToast('Das verlinkte Event ist beendet oder du bist dort nicht dabei. Offene Einladungen findest du unter „Mein Profil“.', { error: true, duration: 8000 });
     } else {
       showToast(error?.message ?? 'Der Eventwechsel ist fehlgeschlagen.', { error: true });
     }
     if (view && isKnownView(view)) switchView(view, { searchTarget });
+    return false;
   }
 }
 
@@ -706,7 +713,8 @@ function focusPendingSearchTarget() {
   }
   element.classList.add('search-target-highlight');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  element.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' });
+  scrollToSearchTarget(element, reducedMotion ? 'auto' : 'smooth');
+  searchTargetInView = true;
   const focused = element.matches('button, a, input, [tabindex]');
   if (focused) element.focus({ preventScroll: true });
   highlightedSearchTarget = { view: currentView, type, id };
@@ -714,12 +722,21 @@ function focusPendingSearchTarget() {
   return focused;
 }
 
-// Later re-renders of the same view keep the frame, but neither scroll nor
-// move focus again: the reader may already have moved on within the view.
+// A card taller than the screen starts at its title instead of its middle.
+function scrollToSearchTarget(element, behavior) {
+  const block = element.offsetHeight > viewContainer.clientHeight ? 'start' : 'center';
+  element.scrollIntoView({ block, behavior });
+}
+
+// Later re-renders of the same view keep the frame and never move focus
+// again. The rest of a view may still load right after a link opened, which
+// interrupts the scroll and pushes the target away, so the target stays in
+// view until the reader touches the page and may have moved on.
 function reapplySearchTargetHighlight() {
   if (!highlightedSearchTarget || highlightedSearchTarget.view !== currentView) return;
-  findSearchTargetElement(highlightedSearchTarget.type, highlightedSearchTarget.id)
-    ?.classList.add('search-target-highlight');
+  const element = findSearchTargetElement(highlightedSearchTarget.type, highlightedSearchTarget.id);
+  element?.classList.add('search-target-highlight');
+  if (element && searchTargetInView) scrollToSearchTarget(element, 'auto');
 }
 
 function findSearchTargetElement(type, id) {
@@ -735,6 +752,8 @@ function findSearchTargetElement(type, id) {
     ].filter((el) => [el.dataset.eventCard, el.dataset.pendingInvitation, el.dataset.invitedEvent, el.dataset.declinedEvent].includes(id)),
     broadcast: [...viewContainer.querySelectorAll('[data-broadcast]')].filter((el) => el.dataset.broadcast === id),
     carpool: [...viewContainer.querySelectorAll('[data-carpool]')].filter((el) => el.dataset.carpool === id),
+    potluck: [...viewContainer.querySelectorAll('[data-potluck-card]')].filter((el) => el.dataset.potluckCard === id),
+    task: [...viewContainer.querySelectorAll('[data-checklist-task]')].filter((el) => el.dataset.checklistTask === id),
     poll: [...viewContainer.querySelectorAll('[data-poll-card]')].filter((el) => el.dataset.pollCard === id),
     'tournament-team': [...viewContainer.querySelectorAll('[data-own-tournament-team]')]
       .filter((el) => el.dataset.ownTournamentTeam === id),
@@ -820,10 +839,12 @@ function switchView(
   );
   if (view !== 'foodOrders') clearFoodOrderTarget();
   if (view !== 'tournaments') clearTournamentTeamTarget();
+  if (view !== 'checklist') clearTaskTarget();
   pendingSearchTarget = searchTarget ? { view, target: searchTarget } : null;
   if (changed || searchTarget) highlightedSearchTarget = null;
   if (view === 'foodOrders' && searchTarget?.type === 'order') prepareFoodOrderTarget(searchTarget.id);
   if (view === 'events' && searchTarget?.type === 'event') prepareEventTarget(searchTarget.id);
+  if (view === 'checklist' && searchTarget?.type === 'task') prepareTaskTarget(searchTarget.id);
   currentView = view;
   currentLocalRoute = nextLocalRoute;
   noteNavViewOpened(view, nextLocalRoute);
@@ -981,6 +1002,9 @@ function wireNav() {
     }
   });
   window.addEventListener('respawn:rerender', () => renderCurrent());
+  for (const type of ['pointerdown', 'wheel', 'keydown']) {
+    document.addEventListener(type, () => { searchTargetInView = false; }, { capture: true, passive: true });
+  }
   document.addEventListener('pointerdown', releaseRenderHold, true);
   document.addEventListener('keydown', releaseRenderHold, true);
   window.addEventListener('respawn:group-changed', () => ctx.refresh());
@@ -993,11 +1017,12 @@ function wireNav() {
     const hashRoute = parseAppHash(location.hash);
     const view = e.state?.view || hashRoute.view || (getMyId() ? 'home' : 'profile');
     const localRoute = e.state?.localRoute ?? hashRoute.localRoute;
-    // A typed or linked "#tournaments/<id>/teams" is a one-shot target: store
-    // the plain detail hash so a later reload does not replay the highlight.
+    // A typed or linked "#tournaments/<id>/teams" or "#checklist/<id>" is a
+    // one-shot target: store the plain hash so a later reload does not replay
+    // the highlight or dialog.
     switchView(view, {
       fromHistory: true,
-      replace: hashRoute.searchTarget?.type === 'tournament-team',
+      replace: ['tournament-team', 'task'].includes(hashRoute.searchTarget?.type),
       localRoute,
       searchTarget: hashRoute.searchTarget,
     });
@@ -1384,6 +1409,7 @@ async function main() {
   appReady = true;
   await initOnboarding({ navigate: (view) => switchView(view, { replace: true }), rerender: renderCurrent, getCurrentView: () => currentView });
   lastVoteRound = state.votes ? state.votes.round : null;
+  let linkedEventActive = true;
   const pushedEventId = new URL(location.href).searchParams.get('eventId');
   if (pushedEventId) {
     await initialDataLoad;
@@ -1391,7 +1417,7 @@ async function main() {
     // entry, the initial switchView() and onboarding all still have to run.
     // The parameter is dropped either way, or a failing link would replay its
     // failure on every reload of this tab.
-    await followEventDeepLink(pushedEventId);
+    linkedEventActive = await followEventDeepLink(pushedEventId);
     const cleanUrl = new URL(location.href);
     cleanUrl.searchParams.delete('eventId');
     history.replaceState(history.state, '', `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`);
@@ -1400,6 +1426,8 @@ async function main() {
   // app window existed yet) overrides that default so the tap actually lands
   // where the notification promised.
   const hashRoute = parseAppHash(location.hash);
+  // The linked entry cannot exist in another event; its area still opens.
+  if (!linkedEventActive) hashRoute.searchTarget = null;
   const hashView = hashRoute.view;
   // A reload keeps the view the browser was on (stored on the history entry
   // by switchView) instead of bouncing back to Home mid-workflow.

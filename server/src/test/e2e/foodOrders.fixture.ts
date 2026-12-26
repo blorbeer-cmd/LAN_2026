@@ -1371,6 +1371,16 @@ flowTest('Mitbring-Liste: anlegen, eintragen, Lücken je Kategorie sehen, eigene
   await assertNoOverflow(card);
   await assertNoOverflow(page.locator('#view-container'));
 
+  // The short link opens Essen with exactly this list marked.
+  await page.goto(`${BASE_URL}/m/${await card.getAttribute('data-potluck-card')}`);
+  await page.locator('[data-potluck-card].search-target-highlight', { hasText: 'Silvester-Buffet' }).waitFor();
+  // Orders above the list load on their own and must not push it off screen.
+  await page.waitForFunction(() => {
+    const view = document.querySelector('#view-container')!.getBoundingClientRect();
+    const title = document.querySelector('.search-target-highlight .food-order-card-title')?.getBoundingClientRect();
+    return Boolean(title && title.top >= view.top && title.bottom <= view.bottom);
+  });
+
   // The own entry moves to another category; the old one shows its gap again.
   await dessert.getByRole('button', { name: 'Tiramisu bearbeiten' }).click();
   await page.selectOption('#potluck-entry-category', 'Snacks');

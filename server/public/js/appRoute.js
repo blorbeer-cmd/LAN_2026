@@ -1,6 +1,6 @@
-const TARGET_VIEWS = new Set(['foodOrders', 'eventPolls', 'events']);
+const TARGET_VIEWS = new Set(['foodOrders', 'eventPolls', 'events', 'checklist']);
 
-const TARGET_TYPES = { foodOrders: 'order', eventPolls: 'poll', events: 'event' };
+const TARGET_TYPES = { foodOrders: 'order', eventPolls: 'poll', events: 'event', checklist: 'task' };
 
 function decodeSegment(value) {
   try {
@@ -44,6 +44,12 @@ export function parseAppHash(hash) {
     const id = parts[2] ? decodeSegment(parts[2]) : null;
     return { view, localRoute: segment === 'round' && id ? { kind: 'round', id } : null, searchTarget: null };
   }
+  // Essen holds two kinds of entries: "#foodOrders/<id>" is a Sammelbestellung,
+  // "#foodOrders/potluck/<id>" a Mitbring-Liste.
+  if (view === 'foodOrders' && segment === 'potluck') {
+    const id = parts[2] ? decodeSegment(parts[2]) : null;
+    return { view, localRoute: null, searchTarget: id ? { type: 'potluck', id } : null };
+  }
   if (TARGET_VIEWS.has(view)) {
     return {
       view,
@@ -68,6 +74,12 @@ export function appHash(view, localRoute = null, searchTarget = null) {
   if (view === 'arcade' && localRoute?.kind === 'game' && localRoute.id) {
     return `#arcade/${encodeURIComponent(localRoute.id)}`;
   }
+  if (view === 'foodOrders' && searchTarget?.type === 'potluck' && searchTarget.id) {
+    return `#foodOrders/potluck/${encodeURIComponent(searchTarget.id)}`;
+  }
+  // A To-Do link opens a dialog once; the stored hash drops the id so a
+  // reload does not open it again.
+  if (view === 'checklist') return '#checklist';
   if (
     TARGET_VIEWS.has(view) &&
     searchTarget?.id &&

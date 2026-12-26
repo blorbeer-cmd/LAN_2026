@@ -2266,7 +2266,8 @@ input[type='number'].tournament-result-score {
     justify-self: end;
   }
   /* Too narrow for title and actions side by side: the actions move below
-     the title as one unbroken right-aligned group. */
+     the title as one right-aligned group that only wraps when even that row
+     is too narrow for it. */
   .food-order-card > .food-order-card-header {
     flex-wrap: wrap;
   }
@@ -2274,6 +2275,9 @@ input[type='number'].tournament-result-score {
     flex: 1 1 10rem;
   }
   .food-order-card > .food-order-card-header > .food-order-card-header-end {
+    flex-shrink: 1;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     margin-left: auto;
   }
   /* In an order card the person's sum stays on the name row above the
@@ -2548,6 +2552,7 @@ input.food-order-price-input {
 }
 .checklist-form-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
 }

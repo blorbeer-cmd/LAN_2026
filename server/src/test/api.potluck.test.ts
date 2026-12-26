@@ -182,6 +182,32 @@ test('removing a category and adding an entry to it in parallel never orphans th
   }
 });
 
+test('short links lead to the event and entry they were copied for, or to the area once it is gone', async () => {
+  const headers = as(alice.id);
+  const list = (await request(app).post('/api/potluck').set(headers).send({ title: 'Teilen' })).body;
+  const order = (await request(app).post('/api/food-orders').set(headers).send({ playerId: alice.id, title: 'Teilen' })).body;
+  const created = (
+    await request(app).post('/api/checklist/tasks').set(headers).send({ playerId: alice.id, title: 'Teilen' })
+  ).body;
+  const task = created.tasks?.[0] ?? created;
+  const eventId = (db.prepare('SELECT event_id AS eventId FROM potluck_lists WHERE id = ?').get(list.id) as { eventId: string }).eventId;
+  const location = async (path: string) => {
+    const res = await request(app).get(path);
+    assert.equal(res.status, 302, path);
+    return res.headers.location;
+  };
+
+  assert.equal(await location(`/m/${list.id}`), `/?eventId=${eventId}#foodOrders/potluck/${list.id}`);
+  assert.equal(await location(`/b/${order.id}`), `/?eventId=${eventId}#foodOrders/${order.id}`);
+  assert.equal(await location(`/t/${task.id}`), `/?eventId=${eventId}#checklist/${task.id}`);
+
+  // A withdrawn To-Do keeps its row, but counts as gone.
+  db.prepare("UPDATE checklist_tasks SET status = 'cancelled' WHERE id = ?").run(task.id);
+  assert.equal(await location(`/t/${task.id}`), '/#checklist');
+  assert.equal(await location('/m/unbekannt'), '/#foodOrders');
+  assert.equal(await location('/b/unbekannt'), '/#foodOrders');
+});
+
 test('DELETE /api/potluck/:id is reserved for the creator or an admin and takes the entries along', async () => {
   const foreign = await request(app).delete(`/api/potluck/${listId}`).set(as(bob.id));
   assert.equal(foreign.status, 403);

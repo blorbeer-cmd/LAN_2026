@@ -18,6 +18,7 @@ import { dateTimeFieldHtml, wireDateTimeField, parseDatetimeLocalMs } from '../d
 import { dueDiffDays, dueText } from '../checklistDue.js';
 import { wireSelectionSearch } from '../selectionSearch.js';
 import { wireActionMenus } from '../actionMenu.js';
+import { shareLinkButtonHtml, wireShareLinks } from '../shareLink.js';
 import { isGroupAdmin } from '../groupContext.js';
 import { openPointsModal } from './points.js';
 import { state } from '../state.js';
@@ -41,6 +42,8 @@ let historyOpen = false;
 let editingItems = false;
 // Rows rendered last, by the id of their first task, for the detail dialog.
 let taskEntriesById = new Map();
+// To-Do a shared link points to; its details open once the list is loaded.
+let pendingTaskTargetId = null;
 // One list for every active To-Do; the chips narrow it by who holds it:
 // 'all' | 'mine' | 'open' | 'underway' | 'created'.
 let statusFilter = 'all';
@@ -49,6 +52,30 @@ let taskSort = 'due'; // 'due' | 'title' | 'who'
 let taskQuery = '';
 let taskSortMenuOpen = false;
 let taskFilterMenuOpen = false;
+
+// Called by app.js before the view renders the target of a shared link.
+export function prepareTaskTarget(taskId) {
+  pendingTaskTargetId = taskId;
+  // A list loaded before the To-Do was created must not count as "gone".
+  if (tasksCache && !tasksCache.some((task) => task.id === taskId)) tasksStale = true;
+}
+
+export function clearTaskTarget() {
+  pendingTaskTargetId = null;
+}
+
+function openPendingTaskTarget(ctx, myId) {
+  if (!pendingTaskTargetId || tasksCache === null || tasksStale || loadingTasks) return;
+  const taskId = pendingTaskTargetId;
+  pendingTaskTargetId = null;
+  const entry = [...taskEntriesById.values()].find(({ tasks }) => tasks.some((task) => task.id === taskId));
+  if (!entry) {
+    showToast('Dieses To-Do gibt es nicht mehr.', { error: true });
+    return;
+  }
+  // After the current render, which still moves focus to the view heading.
+  queueMicrotask(() => openTaskDetail(ctx, myId, entry.tasks[0].id));
+}
 
 async function loadTasks(ctx) {
   const version = ++tasksRequestVersion;
@@ -60,6 +87,8 @@ async function loadTasks(ctx) {
   } catch (err) {
     if (version === tasksRequestVersion) {
       showToast(err.message, { error: true });
+      // Without a fresh list nothing can be said about the linked To-Do.
+      pendingTaskTargetId = null;
       if (tasksCache === null) tasksCache = [];
     }
   } finally {
@@ -500,6 +529,7 @@ function openTaskDetail(ctx, myId, taskId) {
   const canManage = isOwn && !isDone;
   const canArchive = mode === 'done' && (isOwn || joined);
   const secondary = [
+    shareLinkButtonHtml('task', task.id, task.title),
     isDone && task.canReopen && (isOwn || joined || isGroupAdmin()) ? '<button type="button" class="btn btn-sm" data-detail-reopen>Wieder öffnen</button>' : '',
     canManage ? '<button type="button" class="btn btn-sm" data-detail-delete>Löschen</button>' : '',
     joined && !isDone ? '<button type="button" class="btn btn-sm" data-detail-return>Abgeben</button>' : '',
@@ -521,11 +551,12 @@ function openTaskDetail(ctx, myId, taskId) {
          ${facts.map(([label, value]) => `<dt>${label}</dt><dd>${value}</dd>`).join('')}
        </dl>
        ${pointsReportButton('todo', task.id, isDone)}
-       ${secondary || primary ? `<div class="checklist-form-footer">${secondary}${primary}</div>` : ''}
+       <div class="checklist-form-footer">${secondary}${primary}</div>
      </div>`,
     {
       onMount: (el) => {
         wirePointsReportButtons(el);
+        wireShareLinks(el);
         (el.closest('.modal') ?? el.querySelector('.modal'))?.classList.add('checklist-detail-modal');
         el.querySelector('[data-detail-reopen]')?.addEventListener('click', async () => {
           try {
@@ -973,4 +1004,6 @@ export function renderChecklist(container, ctx, activeTab = 'todos') {
   container.querySelectorAll('[data-task-detail]').forEach((btn) => {
     btn.addEventListener('click', () => openTaskDetail(ctx, myId, btn.dataset.taskDetail));
   });
+
+  if (activeTab === 'todos') openPendingTaskTarget(ctx, myId);
 }
